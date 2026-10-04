@@ -24,6 +24,6 @@ jobs:
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ REDACTED  }}
-          accountId: ${{ REDACTED  }}
+          apiToken: ${{ secrets.API_TOKEN  }}
+          accountId: ${{ secrets.ACCOUNT_ID  }}
           command: pages deploy .vercel/output/static --project-name=trendiverse
