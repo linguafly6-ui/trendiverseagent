@@ -25,5 +25,5 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ REDACTED  }}
-          accountId: ${{ REDACTED }}
+          accountId: ${{ REDACTED  }}
           command: pages deploy .vercel/output/static --project-name=trendiverse
