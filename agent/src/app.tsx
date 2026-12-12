@@ -259,12 +259,13 @@ function ToolPartView({
 
 // ── Main chat ─────────────────────────────────────────────────────────
 
-function Chat() {
-  const [conversationId, setConversationId] = useState<string>(() => {
-    const saved = localStorage.getItem("activeConversation");
-    return saved || crypto.randomUUID();
-  });
-
+function Chat({
+  conversationId,
+  setConversationId,
+}: {
+  conversationId: string;
+  setConversationId: (id: string) => void;
+}) {
   return (
     <ChatBody
       key={conversationId}
@@ -1110,6 +1111,20 @@ function ChatBody({
 }
 
 export default function App() {
+  // El id de conversacion vive FUERA del Suspense: si se genera dentro,
+  // cada reintento tras una suspension genera un UUID nuevo, una sala
+  // nueva y la carga del historial nunca termina (bucle "Loading...").
+  const [conversationId, setConversationId] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem("activeConversation");
+      const id = saved || crypto.randomUUID();
+      localStorage.setItem("activeConversation", id);
+      return id;
+    } catch {
+      return crypto.randomUUID();
+    }
+  });
+
   return (
     <Toasty>
       <Suspense
@@ -1119,7 +1134,7 @@ export default function App() {
           </div>
         }
       >
-        <Chat />
+        <Chat conversationId={conversationId} setConversationId={setConversationId} />
       </Suspense>
     </Toasty>
   );
