@@ -37,7 +37,8 @@ import {
   XIcon,
   WrenchIcon,
   PaperclipIcon,
-  ImageIcon
+  ImageIcon,
+  ListIcon
 } from "@phosphor-icons/react";
 
 // ── Attachment helpers ────────────────────────────────────────────────
@@ -289,6 +290,7 @@ function ChatBody({
 
   const [grabando, setGrabando] = useState(false);
   const [enviandoHttp, setEnviandoHttp] = useState(false);
+  const [sidebarAbierta, setSidebarAbierta] = useState(false);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -595,7 +597,7 @@ function ChatBody({
 
   return (
     <div
-      className="flex flex-col h-screen bg-kumo-elevated relative pl-64"
+      className="flex flex-col h-dvh bg-kumo-elevated relative lg:pl-64"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -612,7 +614,25 @@ function ChatBody({
       )}
 
       {/* Header */}
-      <ConversationSidebar activeId={conversationId} onSelect={setConversationId} onNavigate={setAccountPanel} />
+      {sidebarAbierta && (
+        <div
+          className="fixed inset-0 bg-black/50 z-[55] lg:hidden"
+          onClick={() => setSidebarAbierta(false)}
+          aria-hidden="true"
+        />
+      )}
+      <ConversationSidebar
+        activeId={conversationId}
+        className={sidebarAbierta ? "abierta" : undefined}
+        onSelect={(id) => {
+          setConversationId(id);
+          setSidebarAbierta(false);
+        }}
+        onNavigate={(panel) => {
+          setAccountPanel(panel);
+          setSidebarAbierta(false);
+        }}
+      />
       {isStreaming && (
         <div className="brand-thinking brand-thinking-fixed">
           <span className="brand-thinking-dot" />
@@ -623,17 +643,27 @@ function ChatBody({
       {accountPanel === "usage" && <UsagePanel onClose={() => setAccountPanel(null)} />}
       {accountPanel === "settings" && <SettingsPanel onClose={() => setAccountPanel(null)} />}
       {accountPanel === "billing" && <BillingPanel onClose={() => setAccountPanel(null)} />}
-      <header className="px-5 py-4 bg-kumo-base border-b border-kumo-line">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <h1 className="text-lg font-semibold text-kumo-default">Trendiverse</h1>
-            <Badge variant="secondary">
-              <ChatCircleDotsIcon size={12} weight="bold" className="mr-1" />
-              Agente de IA
-            </Badge>
+      <header className="px-3 sm:px-5 py-4 bg-kumo-base border-b border-kumo-line">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              className="brand-new lg:hidden shrink-0"
+              aria-label="Abrir menú de conversaciones"
+              onClick={() => setSidebarAbierta((v) => !v)}
+            >
+              <ListIcon size={18} />
+            </button>
+            <h1 className="text-lg font-semibold text-kumo-default truncate">Trendiverse</h1>
+            <span className="hidden sm:inline-flex">
+              <Badge variant="secondary">
+                <ChatCircleDotsIcon size={12} weight="bold" className="mr-1" />
+                Agente de IA
+              </Badge>
+            </span>
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5">
+            <div className="hidden sm:flex items-center gap-1.5">
               <CircleIcon
                 size={8}
                 weight="fill"
@@ -665,7 +695,7 @@ function ChatBody({
 
               {/* MCP Dropdown Panel */}
               {showMcpPanel && (
-                <div className="absolute right-0 top-full mt-2 w-96 z-50">
+                <div className="absolute right-0 top-full mt-2 w-[min(24rem,calc(100vw-2rem))] z-50">
                   <Surface className="rounded-xl ring ring-kumo-line shadow-lg p-4 space-y-4">
                     {/* Panel Header */}
                     <div className="flex items-center justify-between">
@@ -828,7 +858,7 @@ function ChatBody({
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl mx-auto px-5 py-6 space-y-5">
+        <div className="max-w-3xl mx-auto px-3 sm:px-5 py-6 space-y-5">
           {messages.length === 0 && (
             <Empty
               icon={<ChatCircleDotsIcon size={32} />}
@@ -994,7 +1024,7 @@ function ChatBody({
             e.preventDefault();
             send();
           }}
-          className="max-w-3xl mx-auto px-5 py-4"
+          className="max-w-3xl mx-auto px-3 sm:px-5 py-4"
         >
           <input
             ref={fileInputRef}

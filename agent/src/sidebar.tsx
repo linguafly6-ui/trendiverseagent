@@ -146,10 +146,12 @@ export function ConversationSidebar({
   activeId,
   onSelect,
   onNavigate,
+  className,
 }: {
   activeId: string;
   onSelect: (id: string) => void;
   onNavigate?: (panel: string) => void;
+  className?: string;
 }) {
   const [list, setList] = useState<Conversation[]>([]);
   const [menuAbierto, setMenuAbierto] = useState<string | null>(null);
@@ -207,7 +209,7 @@ export function ConversationSidebar({
   const grupos = groupByDate(list);
 
   return (
-    <aside className="brand-sidebar">
+    <aside className={className ? `brand-sidebar ${className}` : "brand-sidebar"}>
       <div className="brand-logo">
         <Wordmark />
       </div>
