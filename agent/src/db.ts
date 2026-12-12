@@ -14,7 +14,7 @@ export interface Tenant {
 }
 
 export const DEFAULT_MODEL = "@cf/zai-org/glm-4.7-flash";
-const DEFAULT_QUOTA = 100000;
+const DEFAULT_QUOTA = 20000; // neuronas/mes del plan free (el pago sube a 100000)
 const NEURONS_PER_1K_INPUT = 4;
 const NEURONS_PER_1K_OUTPUT = 12;
 

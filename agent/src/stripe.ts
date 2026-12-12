@@ -72,7 +72,7 @@ export async function handleStripeWebhook(request: Request, env: any): Promise<R
 
     if (existing) {
       await env.DB.prepare(
-        "UPDATE tenants SET subscription_status = 'active', current_period_end = ? WHERE id = ?",
+        "UPDATE tenants SET subscription_status = 'active', plan = 'pro', monthly_neuron_quota = 100000, current_period_end = ? WHERE id = ?",
       )
         .bind(until, existing.id)
         .run();
@@ -81,7 +81,7 @@ export async function handleStripeWebhook(request: Request, env: any): Promise<R
 
     const created = await createTenant(env, { name: email.split("@")[0], email });
     await env.DB.prepare(
-      "UPDATE tenants SET subscription_status = 'active', current_period_end = ? WHERE id = ?",
+      "UPDATE tenants SET subscription_status = 'active', plan = 'pro', monthly_neuron_quota = 100000, current_period_end = ? WHERE id = ?",
     )
       .bind(until, created.tenant.id)
       .run();
@@ -100,7 +100,9 @@ export async function handleStripeWebhook(request: Request, env: any): Promise<R
         .bind(email)
         .first<any>();
       if (existing) {
-        await env.DB.prepare("UPDATE tenants SET subscription_status = 'canceled' WHERE id = ?")
+        await env.DB.prepare(
+          "UPDATE tenants SET subscription_status = 'active', plan = 'free', monthly_neuron_quota = 20000 WHERE id = ?",
+        )
           .bind(existing.id)
           .run();
       }

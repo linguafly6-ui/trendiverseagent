@@ -180,7 +180,7 @@ export async function signupWithPassword(request: Request, env: any): Promise<Re
 
   await env.DB.prepare(
     "INSERT INTO tenants (id, name, email, plan, monthly_neuron_quota, model, system_prompt, subscription_status, email_verified, password_hash, password_salt, created_at) " +
-      "VALUES (?, ?, ?, 'free', 100000, '@cf/openai/gpt-oss-120b', 'Eres un asistente util y conciso. Responde en el idioma del usuario.', 'active', 0, ?, ?, ?)",
+      "VALUES (?, ?, ?, 'free', 20000, '@cf/openai/gpt-oss-120b', 'Eres un asistente util y conciso. Responde en el idioma del usuario.', 'active', 0, ?, ?, ?)",
   )
     .bind(id, email.split("@")[0], email, hash, salt, now)
     .run();
