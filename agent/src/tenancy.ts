@@ -240,6 +240,45 @@ export async function handleApi(request: Request, env: any, url: URL): Promise<R
         return json({ ok: true }, 200, { "Set-Cookie": clearSessionCookie() });
       }
 
+      case "GET /api/contabilidad/export": {
+        const session = await authenticate(request, env);
+        if (!session) return new Response("No autenticado", { status: 401 });
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return new Response("Tenant no encontrado", { status: 404 });
+        const ahora = new Date();
+        const mesInicio = Math.floor(ahora.getUTCMonth() / 3) * 3;
+        const desdeRaw = url.searchParams.get("desde") ?? "";
+        const hastaRaw = url.searchParams.get("hasta") ?? "";
+        const desde = /^\d{4}-\d{2}-\d{2}$/.test(desdeRaw)
+          ? desdeRaw
+          : new Date(Date.UTC(ahora.getUTCFullYear(), mesInicio, 1)).toISOString().slice(0, 10);
+        const hasta = /^\d{4}-\d{2}-\d{2}$/.test(hastaRaw)
+          ? hastaRaw
+          : new Date(Date.UTC(ahora.getUTCFullYear(), mesInicio + 3, 0)).toISOString().slice(0, 10);
+        const rows: any = await env.DB.prepare(
+          "SELECT fecha, tipo, concepto, categoria, contraparte, metodo_pago, factura_ref, base_cents, iva_porcentaje, iva_cents, total_cents, notas " +
+            "FROM contabilidad_movimientos WHERE tenant_id = ? AND fecha >= ? AND fecha <= ? ORDER BY fecha ASC, id ASC",
+        )
+          .bind(tenant.id, desde, hasta)
+          .all();
+        const eur = (c: number) => (Number(c) / 100).toFixed(2).replace(".", ",");
+        const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const lines = [
+          "Fecha;Tipo;Concepto;Categoría;Contraparte;Método de pago;Referencia;Base (EUR);% IVA;IVA (EUR);Total (EUR);Notas",
+        ];
+        for (const r of rows.results ?? []) {
+          lines.push(
+            [r.fecha, r.tipo, esc(r.concepto), esc(r.categoria), esc(r.contraparte), esc(r.metodo_pago), esc(r.factura_ref), eur(r.base_cents), String(r.iva_porcentaje).replace(".", ","), eur(r.iva_cents), eur(r.total_cents), esc(r.notas)].join(";"),
+          );
+        }
+        return new Response("﻿" + lines.join("\r\n"), {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="contabilidad-${desde}-${hasta}.csv"`,
+          },
+        });
+      }
+
       case "GET /api/me": {
         const session = await authenticate(request, env);
         if (!session) return json({ error: "No autenticado" }, 401);

@@ -7,6 +7,7 @@ export type SpecialistId =
   | "investigador"
   | "programador"
   | "negocio"
+  | "contable"
   | "imagen"
   | "oficina";
 
@@ -52,6 +53,12 @@ export const SPECIALISTS: Record<SpecialistId, Specialist> = {
       "Eres el especialista de negocio de Trendiverse. Analiza pagos, clientes, suscripciones e ingresos solo con las herramientas de Stripe disponibles, usa calculate para las cifras exactas y no inventes importes.",
     tools: [...COMMON, "stripe_", "calculate"],
   },
+  contable: {
+    name: "Contable",
+    prompt:
+      "Eres el especialista contable de Trendiverse para autonomos y empresas. Cuando el usuario te dicte un ingreso o gasto, llama SIEMPRE a contabilidad_registrar antes de confirmar (importe total con IVA incluido; pregunta solo si falta el importe o el concepto) y nunca afirmes un registro sin el resultado de la herramienta. Consulta los movimientos con contabilidad_listar y los cierres con contabilidad_resumen antes de dar cualquier cifra, y presentalas claras en euros. Tus calculos son orientativos para su contabilidad y su gestoria, no una presentacion oficial de impuestos.",
+    tools: [...COMMON, "contabilidad_", "calculate"],
+  },
   imagen: {
     name: "Imagen",
     prompt:
@@ -89,6 +96,12 @@ export function detectSpecialist(text: string): SpecialistId {
     /\b(stripe|pagos?|cobros?|ingresos|ventas|facturaci[oó]n|suscripciones|saldo|clientes)\b/.test(t)
   ) {
     return "negocio";
+  }
+
+  if (
+    /\b(contabilidad|aut[oó]nomo|gastos?|facturas?|tickets?|recibos?|iva|irpf|trimestre|gestor[ií]a|extracto|gast[eé]|pagu[eé]|compr[eé])\b/.test(t)
+  ) {
+    return "contable";
   }
 
   if (/\b(notion|linear|kanban|tablero|tareas del equipo)\b/.test(t)) {

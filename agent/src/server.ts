@@ -15,6 +15,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import { buildTools } from "./tools";
+import { buildContabilidadTools } from "./contabilidad";
 import { detectSpecialist, filtrarHerramientas, SPECIALISTS, type SpecialistId } from "./specialists";
 
 function getModel(env: any, modelId: string, hasImage = false) {
@@ -43,7 +44,7 @@ function getModel(env: any, modelId: string, hasImage = false) {
 async function clasificarEspecialista(texto: string, env: any): Promise<SpecialistId> {
   const prompt = [
     "Clasifica la peticion del usuario en UNA sola categoria. Responde SOLO con la palabra de la categoria, sin explicacion ni puntuacion.",
-    "Categorias: general (conversacion normal o preguntas generales), investigador (buscar o investigar en la web, noticias, datos actuales, resumir una URL), programador (escribir, depurar o revisar codigo, repositorios, GitHub, errores de software, scripts, funciones, crear paginas web o landings), negocio (Stripe, pagos, ingresos, clientes, facturacion, ventas), imagen (generar o crear imagenes), oficina (Notion, Linear, tareas de equipo, productividad, herramientas MCP).",
+    "Categorias: general (conversacion normal o preguntas generales), investigador (buscar o investigar en la web, noticias, datos actuales, resumir una URL), programador (escribir, depurar o revisar codigo, repositorios, GitHub, errores de software, scripts, funciones, crear paginas web o landings), contable (contabilidad de autonomo o empresa, registrar gastos e ingresos, facturas, IVA, trimestres, gestoria), negocio (Stripe, pagos, ingresos, clientes, facturacion, ventas), imagen (generar o crear imagenes), oficina (Notion, Linear, tareas de equipo, productividad, herramientas MCP).",
     `Peticion: """${texto.slice(0, 500)}"""`,
   ].join("\n");
   const run = env.AI.run("@cf/zai-org/glm-4.7-flash" as any, {
@@ -313,6 +314,7 @@ If the user asks to schedule a task, use the schedule tool to schedule the task.
         ...(await githubTools(this.env, tenant.id)),
         ...(await stripeTools(this.env, tenant.id)),
         ...buildTools(this.env, String(this.name).split("__")[0]),
+        ...buildContabilidadTools(this.env, tenant.id),
         // MCP tools from connected servers
         ...mcpTools,
 

@@ -1159,6 +1159,7 @@ function ChatBody({
                     <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Muestra mis tareas programadas")}>⏰ Tareas programadas</button>
                     <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Recuérdame: ")}>🔔 Crear recordatorio</button>
                     <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Calcula: ")}>🧮 Calcular</button>
+                    <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Apunta en contabilidad: ")}>🧾 Contabilidad</button>
                   </div>
                 </div>
               </div>
