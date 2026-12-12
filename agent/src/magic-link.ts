@@ -113,6 +113,12 @@ export async function verifyMagicLink(request: Request, env: any): Promise<Respo
     tenant = created.tenant;
   }
 
+  // Abrir el enlace demuestra control del buzon: la cuenta queda verificada
+  // (vale para el correo de verificacion del registro y para el magic link).
+  await env.DB.prepare("UPDATE tenants SET email_verified = 1 WHERE id = ?")
+    .bind(tenant.id)
+    .run();
+
   const sessionId = await createSession(env, tenant.id);
 
   return new Response(null, {

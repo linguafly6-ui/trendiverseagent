@@ -152,6 +152,33 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
+  async function reenviarVerificacion() {
+    if (!email) {
+      setError("Escribe tu email primero");
+      return;
+    }
+    setBusy(true);
+    limpiar();
+    try {
+      const res = await fetch("/api/auth/password/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) {
+        setError("No se pudo reenviar el correo");
+        return;
+      }
+      setAviso(
+        "Te hemos enviado de nuevo el correo de verificación a " + email + ". El enlace caduca en 24 horas.",
+      );
+    } catch {
+      setError("No se pudo conectar");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (state === "loading") {
     return <div className="brand-gate">Cargando...</div>;
   }
@@ -172,6 +199,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
             El enlace caduca en 24 horas. Si no lo ves, mira en spam.
           </p>
 
+          {aviso && (
+            <p style={{ margin: 0, fontSize: 13, color: "var(--brand-accent-2)" }}>{aviso}</p>
+          )}
+          {error && <p style={{ margin: 0, fontSize: 13, color: "#e5484d" }}>{error}</p>}
+
           <button
             type="button"
             className="brand-button"
@@ -180,6 +212,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
             }}
           >
             Ya he verificado mi email
+          </button>
+
+          <button
+            type="button"
+            className="brand-link"
+            onClick={reenviarVerificacion}
+            disabled={busy}
+          >
+            No me ha llegado: reenviar correo de verificación
           </button>
 
           <button

@@ -86,6 +86,12 @@ export async function requestPassword(request: Request, env: any): Promise<Respo
     .bind(hash, salt, tenant.id)
     .run();
 
+  // Recibir la contrasena en el correo demuestra control del buzon:
+  // la cuenta queda verificada (si no, el login rebota a "verifica tu email").
+  await env.DB.prepare("UPDATE tenants SET email_verified = 1 WHERE id = ?")
+    .bind(tenant.id)
+    .run();
+
   await enviarEmail(env, email, password);
 
   return json({ ok: true });
@@ -196,7 +202,7 @@ export async function signupWithPassword(request: Request, env: any): Promise<Re
   );
 }
 /** Envia el correo de verificacion. */
-async function enviarVerificacion(env: any, email: string, tenantId: string) {
+export async function enviarVerificacion(env: any, email: string, tenantId: string) {
   console.log("VERIFY: inicio para", email, "resend?", !!env.RESEND_API_KEY);
   const token = randomId(32);
   const hash = await sha256Hex(token);
@@ -237,6 +243,7 @@ async function enviarVerificacion(env: any, email: string, tenantId: string) {
         text,
       }),
     });
+    console.log("VERIFY: resend status", resp.status, (await resp.text()).slice(0, 200));
     return;
   }
 
@@ -275,4 +282,26 @@ export async function verifyEmail(request: Request, env: any): Promise<Response>
     status: 302,
     headers: { Location: "https://trendiverse.org/precios/" },
   });
+}
+
+/** Reenvia el correo de verificacion (token nuevo de 24 h). Respuesta identica exista o no la cuenta. */
+export async function resendVerification(request: Request, env: any): Promise<Response> {
+  const body = (await request.json().catch(() => ({}))) as { email?: string };
+  const email = String(body.email ?? "").trim().toLowerCase();
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return json({ error: "Email no valido" }, 400);
+  }
+
+  const tenant = await env.DB.prepare(
+    "SELECT id, email_verified FROM tenants WHERE lower(email) = ?",
+  )
+    .bind(email)
+    .first<any>();
+
+  if (tenant && !tenant.email_verified) {
+    await enviarVerificacion(env, email, tenant.id);
+  }
+
+  return json({ ok: true });
 }

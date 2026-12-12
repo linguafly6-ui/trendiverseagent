@@ -1,4 +1,4 @@
-import { requestPassword, loginWithPassword, signupWithPassword } from "./password-auth";
+import { requestPassword, loginWithPassword, signupWithPassword, resendVerification } from "./password-auth";
 import { handleTranscribe, handleTts } from "./voice";
 import { deleteToken, listTokens, saveToken } from "./tokens-api";
 import { addConnector, listConnectors, removeConnector } from "./connectors-api";
@@ -209,6 +209,9 @@ export async function handleApi(request: Request, env: any, url: URL): Promise<R
       }
       case "POST /api/auth/password/request": {
         return requestPassword(request, env);
+      }
+      case "POST /api/auth/password/resend-verification": {
+        return resendVerification(request, env);
       }
 
       case "POST /api/auth/password/login": {
