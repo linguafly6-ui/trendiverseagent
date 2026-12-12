@@ -184,10 +184,35 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
+  function borrarDatosYRecargar() {
+    try {
+      localStorage.removeItem("tenantId");
+      localStorage.removeItem("activeConversation");
+      localStorage.removeItem("conversations");
+    } catch {
+      // sin localStorage disponible: la recarga es lo importante
+    }
+    location.reload();
+  }
+
+  // Watchdog: jamas quedarse en "loading" (bundle viejo en cache, fetch colgado).
+  useEffect(() => {
+    if (state !== "loading") return;
+    const t = setTimeout(() => setState("anon"), 10000);
+    return () => clearTimeout(t);
+  }, [state]);
+
   if (state === "loading") {
     return (
       <div className="brand-gate">
-        Cargando… Si tarda más de unos segundos, recarga la página (Ctrl+Shift+R).
+        <div className="brand-card">
+          <p style={{ margin: 0 }}>
+            Cargando… Si tarda más de unos segundos, recarga la página (Ctrl+Shift+R).
+          </p>
+          <button type="button" className="brand-link" onClick={borrarDatosYRecargar}>
+            Borrar datos locales y reintentar
+          </button>
+        </div>
       </div>
     );
   }

@@ -425,6 +425,7 @@ function ChatBody({
     stop,
     status,
     regenerate,
+    isRecovering,
   } = useAgentChat({
     agent,
     experimental_throttle: 100,
@@ -442,6 +443,18 @@ function ChatBody({
   });
 
   const isStreaming = status === "streaming" || status === "submitted";
+
+  // Rescate: si la recuperacion de esta conversacion lleva >15s atascada,
+  // se salta una sola vez a una conversacion nueva (sala antigua abandonada).
+  const autoRescateRef = useRef(false);
+  useEffect(() => {
+    if (!isRecovering || autoRescateRef.current) return;
+    const t = setTimeout(() => {
+      autoRescateRef.current = true;
+      setConversationId(crypto.randomUUID());
+    }, 15000);
+    return () => clearTimeout(t);
+  }, [isRecovering, conversationId]);
 
   useEffect(() => {
     localStorage.setItem("activeConversation", conversationId);
@@ -593,6 +606,13 @@ function ChatBody({
               </Text>
             </div>
             
+            <button
+              type="button"
+              className="brand-new"
+              onClick={() => setConversationId(crypto.randomUUID())}
+            >
+              + Nueva
+            </button>
             <Button
         variant="secondary"
         shape="square"
