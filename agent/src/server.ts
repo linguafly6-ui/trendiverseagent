@@ -43,7 +43,7 @@ function getModel(env: any, modelId: string, hasImage = false) {
 async function clasificarEspecialista(texto: string, env: any): Promise<SpecialistId> {
   const prompt = [
     "Clasifica la peticion del usuario en UNA sola categoria. Responde SOLO con la palabra de la categoria, sin explicacion ni puntuacion.",
-    "Categorias: general (conversacion normal o preguntas generales), investigador (buscar o investigar en la web, noticias, datos actuales, resumir una URL), programador (escribir, depurar o revisar codigo, repositorios, GitHub, errores de software, scripts, funciones), negocio (Stripe, pagos, ingresos, clientes, facturacion, ventas), imagen (generar o crear imagenes), oficina (Notion, Linear, tareas de equipo, productividad, herramientas MCP).",
+    "Categorias: general (conversacion normal o preguntas generales), investigador (buscar o investigar en la web, noticias, datos actuales, resumir una URL), programador (escribir, depurar o revisar codigo, repositorios, GitHub, errores de software, scripts, funciones, crear paginas web o landings), negocio (Stripe, pagos, ingresos, clientes, facturacion, ventas), imagen (generar o crear imagenes), oficina (Notion, Linear, tareas de equipo, productividad, herramientas MCP).",
     `Peticion: """${texto.slice(0, 500)}"""`,
   ].join("\n");
   const run = env.AI.run("@cf/zai-org/glm-4.7-flash" as any, {
@@ -280,6 +280,21 @@ If the user asks to schedule a task, use the schedule tool to schedule the task.
           },
         }),
 
+        crear_preview_web: tool({
+          description:
+            "Crea una pagina web completa y funcional en un solo archivo HTML (con CSS y JS inline si hacen falta) y la muestra al usuario como vista previa interactiva. Usalo cuando el usuario pida crear o programar una pagina web, una landing o un sitio. El parametro html debe ser el documento HTML completo y autocontenido.",
+          inputSchema: z.object({
+            html: z.string().describe("Documento HTML completo y autocontenido"),
+          }),
+          execute: async ({ html }: { html: string }) => {
+            const limpio = String(html ?? "").trim();
+            if (!limpio) return { error: "Falta el HTML" };
+            if (limpio.length > 200000) return { error: "La pagina supera 200000 caracteres; simplificala" };
+            if (!/<!doctype|<html[\s>]/i.test(limpio)) return { error: "El contenido no es un documento HTML valido" };
+            return { html: limpio, bytes: limpio.length };
+          },
+        }),
+
         remember: tool({
           description:
             "Guarda un dato duradero sobre el usuario: preferencias, contexto, objetivos, como quiere que le hables. Usalo cuando comparta algo que convenga recordar en futuras conversaciones.",
@@ -412,7 +427,7 @@ If the user asks to schedule a task, use the schedule tool to schedule the task.
         })
       }, especialista, new Set(Object.keys(mcpTools))) as any,
       stopWhen: stepCountIs(20),
-      maxOutputTokens: 4096,
+      maxOutputTokens: 8192,
       onFinish: ({ usage }) => {
         // 1. Registrar consumo, sin bloquear el cierre del stream
         this.ctx.waitUntil(

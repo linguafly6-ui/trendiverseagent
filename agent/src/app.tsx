@@ -114,6 +114,42 @@ function ToolIO({ label, value }: { label: string; value: unknown }) {
   );
 }
 
+function WebPreview({ html }: { html: string }) {
+  const [expandida, setExpandida] = useState(false);
+
+  function descargar() {
+    const blob = new Blob([html], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "pagina.html";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  return (
+    <div className="w-full rounded-xl border border-kumo-line overflow-hidden bg-kumo-base">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-kumo-line">
+        <span style={{ fontSize: 13, fontWeight: 600 }}>🌐 Vista previa de la página</span>
+        <div className="flex gap-2">
+          <button type="button" className="brand-new" onClick={() => setExpandida((v) => !v)}>
+            {expandida ? "Contraer" : "Expandir"}
+          </button>
+          <button type="button" className="brand-new" onClick={descargar}>
+            Descargar .html
+          </button>
+        </div>
+      </div>
+      <iframe
+        title="Vista previa de la página creada"
+        sandbox="allow-scripts"
+        srcDoc={html}
+        style={{ width: "100%", height: expandida ? "70vh" : "340px", border: 0, background: "#fff" }}
+      />
+    </div>
+  );
+}
+
 function ToolPartView({
   part,
   addToolApprovalResponse
@@ -935,6 +971,13 @@ function ChatBody({
                         );
                       }
                     }
+                    if (getToolName(part) === "crear_preview_web" && part.state === "output-available") {
+                      const out: any = part.output;
+                      const html = typeof out?.html === "string" ? out.html : "";
+                      if (html) {
+                        return <WebPreview key={key} html={html} />;
+                      }
+                    }
                     if (part.state !== "approval-requested") return null;
                     return (
                       <ToolPartView
@@ -1086,12 +1129,13 @@ function ChatBody({
           {menuFunciones && (
             <div className="mb-3 rounded-2xl border border-kumo-line bg-kumo-base p-3 shadow-lg">
               <p style={{ color: "var(--brand-muted)", fontSize: 12, margin: "0 0 12px" }}>
-                Automático: pide lo que necesites y se invoca solo el agente adecuado (código, imagen, investigación, negocio, oficina), sin elegir modelos.
+                Automático: pide lo que necesites y se invoca solo el agente adecuado (código, imagen, investigación, negocio, oficina).
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".08em", color: "var(--brand-muted)", marginBottom: 8 }}>CREAR</div>
                   <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Genera una imagen de: ")}>🖼️ Generar imagen</button>
+                  <button type="button" style={{ ...estiloBotonMenu, display: "block", marginTop: 8 }} onClick={() => insertarPlantilla("Crea una página web moderna y funcional sobre: ")}>🌐 Crear página web</button>
                 </div>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".08em", color: "var(--brand-muted)", marginBottom: 8 }}>CONECTAR</div>

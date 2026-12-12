@@ -43,8 +43,8 @@ export const SPECIALISTS: Record<SpecialistId, Specialist> = {
   programador: {
     name: "Programador",
     prompt:
-      "Eres el especialista en programacion de Trendiverse. Trabaja con repositorios y codigo seguros y verificables (GitHub cuando haya conexion), explica el por que de cada cambio y no inventes resultados de herramientas que no hayas llamado.",
-    tools: [...COMMON, "github_", "web_fetch", "calculate"],
+      "Eres el especialista en programacion de Trendiverse. Trabaja con repositorios y codigo seguros y verificables (GitHub cuando haya conexion), explica el por que de cada cambio y no inventes resultados de herramientas que no hayas llamado. Si el usuario pide una pagina web o landing, crea la pagina completa y funcional con crear_preview_web en un solo HTML autocontenido (CSS y JS inline; fuentes externas opcionales), pensada para verse bien en movil y escritorio, y explica brevemente lo creado.",
+    tools: [...COMMON, "github_", "web_fetch", "calculate", "crear_preview_web"],
   },
   negocio: {
     name: "Negocio",
@@ -79,7 +79,8 @@ export function detectSpecialist(text: string): SpecialistId {
   }
 
   if (
-    /\b(github|repositorio|repos?|issues?|pull request|commit|workflow|bug|depurar|python|javascript|typescript|c[oó]digo|programar|script)\b/.test(t)
+    /\b(github|repositorio|repos?|issues?|pull request|commit|workflow|bug|depurar|python|javascript|typescript|c[oó]digo|programar|script|landing|html)\b/.test(t) ||
+    /\b(p[aá]gina web|sitio web|pagina web)\b/.test(t)
   ) {
     return "programador";
   }

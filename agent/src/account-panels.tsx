@@ -68,7 +68,7 @@ export function UsagePanel({ onClose }: any) {
 
 export function SettingsPanel({ onClose }: any) {
   const [me, setMe] = useState<any>(null);
-  const [model, setModel] = useState("");
+
   const [prompt, setPrompt] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +76,6 @@ export function SettingsPanel({ onClose }: any) {
   useEffect(() => {
     fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => {
       setMe(d);
-      setModel(d?.tenant?.model ?? "");
     });
   }, []);
 
@@ -86,7 +85,7 @@ export function SettingsPanel({ onClose }: any) {
     const r = await fetch("/api/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model, ...(prompt ? { system_prompt: prompt } : {}) }),
+      body: JSON.stringify({ ...(prompt ? { system_prompt: prompt } : {}) }),
     });
     setBusy(false);
     setMsg(r.ok ? "Guardado." : "No se pudo guardar.");
@@ -101,8 +100,6 @@ export function SettingsPanel({ onClose }: any) {
           <Row label="Email" value={me.tenant.email} />
           <Row label="Plan" value={me.tenant.plan} />
           <Row label="Estado" value={me.tenant.subscription_status ?? "activo"} />
-
-          <Row label="Modelo" value="GPT-OSS 120B" />
 
           <div style={{ marginTop: 20 }}>
             <label style={{ display: "block", fontSize: 13, color: "var(--brand-muted)", marginBottom: 6 }}>Instrucciones del asistente</label>

@@ -32,6 +32,12 @@ async function gh(token: string, path: string, init: RequestInit = {}) {
   return res.json();
 }
 
+function decodeBase64Text(b64: string): string {
+  const bin = atob(b64.replace(/\n/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
 export async function githubTools(env: any, tenantId: string) {
   const token = await getToken(env, tenantId, "github");
   if (!token) return {};
@@ -52,6 +58,38 @@ export async function githubTools(env: any, tenantId: string) {
           updated: r.updated_at,
           description: r.description,
         }));
+      },
+    }),
+
+    github_list_tree: tool({
+      description:
+        "Lista recursivamente los ficheros de un repositorio (arbol git de una rama). Parametro repo en formato 'owner/repo'.",
+      inputSchema: z.object({
+        repo: z.string().describe("Repositorio 'owner/repo'"),
+        ref: z.string().optional().describe("Rama o commit, por defecto main"),
+      }),
+      execute: async ({ repo, ref }: { repo: string; ref?: string }) => {
+        const tree: any = await gh(token, `/repos/${repo}/git/trees/${encodeURIComponent(ref ?? "main")}?recursive=1`);
+        const files = (tree.tree ?? []).filter((t: any) => t.type === "blob").map((t: any) => t.path);
+        return { repo, ref: ref ?? "main", truncated: !!tree.truncated, files: files.slice(0, 500) };
+      },
+    }),
+
+    github_read_file: tool({
+      description:
+        "Lee el contenido de texto de un fichero de un repositorio. Parametros: repo 'owner/repo', path del fichero y ref opcional.",
+      inputSchema: z.object({
+        repo: z.string().describe("Repositorio 'owner/repo'"),
+        path: z.string().describe("Ruta del fichero dentro del repo"),
+        ref: z.string().optional().describe("Rama o commit, por defecto la rama por defecto"),
+      }),
+      execute: async ({ repo, path, ref }: { repo: string; path: string; ref?: string }) => {
+        const q = ref ? `?ref=${encodeURIComponent(ref)}` : "";
+        const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+        const res: any = await gh(token, `/repos/${repo}/contents/${encodedPath}${q}`);
+        if (Array.isArray(res)) return { error: "La ruta es un directorio; usa github_list_tree para ver su contenido" };
+        const text = res.content ? decodeBase64Text(res.content) : "";
+        return { path: res.path, sha: res.sha, size: res.size, text: text.slice(0, 12000) };
       },
     }),
 
