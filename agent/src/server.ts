@@ -15,6 +15,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import { buildTools } from "./tools";
+import { detectSpecialist, filtrarHerramientas, SPECIALISTS } from "./specialists";
 
 function getModel(env: any, modelId: string, hasImage = false) {
   // Si el mensaje trae una imagen, usamos un modelo multimodal
@@ -115,6 +116,19 @@ export class ChatAgent extends AIChatAgent<Env> {
       (p: any) => p.type === "file" && String(p.mediaType ?? "").startsWith("image/"),
     );
 
+    // Especialistas invocados segun la peticion del usuario. Si trae una
+    // imagen para analizarla, se mantiene el agente general (multimodal).
+    const textoUsuario = (ultimoUsuario?.parts ?? [])
+      .filter((p: any) => p.type === "text")
+      .map((p: any) => String(p.text ?? ""))
+      .join(" ");
+    const especialista = tieneImagen ? "general" : detectSpecialist(textoUsuario);
+    const cfgEspecialista = SPECIALISTS[especialista];
+    const bloqueEspecialista =
+      especialista === "general"
+        ? ""
+        : `\n\nESPECIALISTA ACTIVO — ${cfgEspecialista.name}. ${cfgEspecialista.prompt}`;
+
     // Memoria del usuario: se inyecta en el prompt para que la use sin tener que llamar a una tool
     let memorias = "";
     try {
@@ -152,7 +166,7 @@ export class ChatAgent extends AIChatAgent<Env> {
     });
     const result = streamText({
       model: getModel(this.env, tenant.model, tieneImagen),
-      system: tenant.system_prompt + memorias + historialPrevio + `
+      system: tenant.system_prompt + memorias + historialPrevio + bloqueEspecialista + `
 
 ${getSchedulePrompt({ date: new Date() })}
 
@@ -163,7 +177,7 @@ If the user asks to schedule a task, use the schedule tool to schedule the task.
         toolCalls: "before-last-2-messages",
         reasoning: "before-last-message"
       }),
-      tools: {
+      tools: filtrarHerramientas({
         generate_image: tool({
           description:
             "Genera una imagen a partir de una descripcion. Usalo cuando el usuario pida crear, dibujar, disenar o imaginar una imagen, logo, ilustracion o foto.",
@@ -331,7 +345,7 @@ If the user asks to schedule a task, use the schedule tool to schedule the task.
             }
           }
         })
-      },
+      }, especialista, new Set(Object.keys(mcpTools))) as any,
       stopWhen: stepCountIs(20),
       maxOutputTokens: 4096,
       onFinish: ({ usage }) => {
