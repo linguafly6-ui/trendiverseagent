@@ -251,6 +251,30 @@ export async function handleApi(request: Request, env: any, url: URL): Promise<R
         });
       }
 
+      case "POST /api/chat-http": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        if (!accesoPermitido(tenant)) {
+          return json({ error: "Necesitas una suscripcion activa para usar el asistente." }, 402);
+        }
+        const quota = await checkQuota(env, tenant);
+        if (!quota.allowed) {
+          return json({ error: `Cuota mensual agotada (${Math.round(quota.used)}/${quota.limit} neuronas).` }, 402);
+        }
+        const body = (await request.json().catch(() => ({}))) as { id?: string; messages?: any[] };
+        const chatId = String(body.id ?? "httpchat").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 80) || "httpchat";
+        const stub: any = env.ChatAgent.getByName(`${tenant.id}__${chatId}`);
+        const resultado: any = await stub.chatHttp(
+          JSON.stringify({ messages: Array.isArray(body.messages) ? body.messages : [] }),
+        );
+        if (resultado?.error && !resultado?.text) {
+          return json({ error: resultado.error }, 502);
+        }
+        return json({ text: resultado?.text ?? "" });
+      }
+
       case "PATCH /api/settings": {
         const session = await authenticate(request, env);
         if (!session) return json({ error: "No autenticado" }, 401);

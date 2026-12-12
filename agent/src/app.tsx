@@ -287,6 +287,7 @@ function ChatBody({
   const [input, setInput] = useState("");
 
   const [grabando, setGrabando] = useState(false);
+  const [enviandoHttp, setEnviandoHttp] = useState(false);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -426,6 +427,7 @@ function ChatBody({
     status,
     regenerate,
     isRecovering,
+    setMessages,
   } = useAgentChat({
     agent,
     experimental_throttle: 100,
@@ -442,7 +444,7 @@ function ChatBody({
     }
   });
 
-  const isStreaming = status === "streaming" || status === "submitted";
+  const isStreaming = status === "streaming" || status === "submitted" || enviandoHttp;
 
   // Rescate: si la recuperacion de esta conversacion lleva >15s atascada,
   // se salta una sola vez a una conversacion nueva (sala antigua abandonada).
@@ -551,9 +553,44 @@ function ChatBody({
     for (const att of attachments) URL.revokeObjectURL(att.preview);
     setAttachments([]);
 
+    if (!connected) {
+      // Sin WebSocket: turno por HTTP contra el mismo agente (fallback).
+      const userMsg: any = { id: crypto.randomUUID(), role: "user", parts };
+      const prev = [...messages];
+      setMessages([...prev, userMsg] as any);
+      setEnviandoHttp(true);
+      try {
+        const res = await fetch("/api/chat-http", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: conversationId, messages: [...prev.slice(-9), userMsg] }),
+        });
+        const data: any = await res.json().catch(() => ({}));
+        const replyText =
+          typeof data?.text === "string" && data.text
+            ? data.text
+            : `Error: ${data?.error ?? "sin respuesta del asistente"}`;
+        setMessages([
+          ...prev,
+          userMsg,
+          { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text: replyText }] },
+        ] as any);
+      } catch {
+        setMessages([
+          ...prev,
+          userMsg,
+          { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text: "Error de red al contactar con el agente." }] },
+        ] as any);
+      } finally {
+        setEnviandoHttp(false);
+      }
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
+      return;
+    }
+
     sendMessage({ role: "user", parts });
     if (textareaRef.current) textareaRef.current.style.height = "auto";
-  }, [input, attachments, isStreaming, sendMessage]);
+  }, [input, attachments, isStreaming, sendMessage, connected, messages, conversationId, setMessages]);
 
   return (
     <div
@@ -1004,7 +1041,7 @@ function ChatBody({
               aria-label="Attach images"
               icon={<PaperclipIcon size={18} />}
               onClick={() => fileInputRef.current?.click()}
-              disabled={!connected || isStreaming}
+              disabled={isStreaming}
               className="mb-0.5"
             />
             <button
@@ -1013,7 +1050,7 @@ function ChatBody({
               aria-label={grabando ? "Detener grabacion" : "Grabar audio"}
               title={grabando ? "Detener" : "Hablar"}
               onClick={toggleGrabacion}
-              disabled={!connected || isStreaming}
+              disabled={isStreaming}
             >
               {grabando ? "■" : "🎤"}
             </button>
@@ -1038,7 +1075,7 @@ function ChatBody({
                   ? "Add a message or send images..."
                   : "Send a message..."
               }
-              disabled={!connected || isStreaming}
+              disabled={isStreaming}
               rows={1}
               className="flex-1 ring-0! focus:ring-0! shadow-none! bg-transparent! outline-none! resize-none max-h-40"
             />
@@ -1058,9 +1095,7 @@ function ChatBody({
                 variant="primary"
                 shape="square"
                 aria-label="Send message"
-                disabled={
-                  (!input.trim() && attachments.length === 0) || !connected
-                }
+                disabled={(!input.trim() && attachments.length === 0) || enviandoHttp}
                 icon={<PaperPlaneRightIcon size={18} />}
                 className="mb-0.5"
               />

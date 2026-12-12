@@ -89,6 +89,43 @@ export class ChatAgent extends AIChatAgent<Env> {
     await this.removeMcpServer(serverId);
   }
 
+  /**
+   * Fallback HTTP para clientes sin WebSocket (redes que lo bloquean):
+   * persiste los mensajes recibidos y ejecuta el turno con saveMessages,
+   * reutilizando onChatMessage (prompt, especialistas, tools y cuota).
+   */
+  @callable()
+  async chatHttp(payload: string) {
+    let incoming: any[] = [];
+    try {
+      const parsed = JSON.parse(payload ?? "{}");
+      if (Array.isArray(parsed?.messages)) incoming = parsed.messages;
+    } catch {
+      return { error: "JSON invalido en el body", text: "" };
+    }
+
+    const result: any = await (this as any).saveMessages(async (existing: any[]) => {
+      const ids = new Set(existing.map((m: any) => m.id));
+      const merged = [...existing];
+      for (const m of incoming) {
+        if (m && typeof m.id === "string" && !ids.has(m.id)) merged.push(m);
+      }
+      return merged;
+    });
+
+    const lastAssistant = [...(this.messages as any[])].reverse().find((m: any) => m.role === "assistant");
+    const text = (lastAssistant?.parts ?? [])
+      .filter((p: any) => p?.type === "text")
+      .map((p: any) => String(p.text ?? ""))
+      .join("");
+
+    return {
+      text,
+      status: result?.status ?? "completed",
+      error: result?.error ? String((result.error as any)?.message ?? result.error) : undefined,
+    };
+  }
+
   async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {
     const tenant = await resolveTenant(this);
     if (tenant instanceof Response) return tenant;
