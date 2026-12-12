@@ -15,7 +15,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import { buildTools } from "./tools";
-import { detectSpecialist, filtrarHerramientas, SPECIALISTS } from "./specialists";
+import { detectSpecialist, filtrarHerramientas, SPECIALISTS, type SpecialistId } from "./specialists";
 
 function getModel(env: any, modelId: string, hasImage = false) {
   // Si el mensaje trae una imagen, usamos un modelo multimodal
@@ -33,6 +33,30 @@ function getModel(env: any, modelId: string, hasImage = false) {
   }
   const workersai = createWorkersAI({ binding: env.AI });
   return workersai(modelId as any);
+}
+
+/**
+ * Clasificador de intencion para el enrutado automatico a especialistas.
+ * Solo se usa cuando las palabras clave no deciden; modelo rapido interno,
+ * el usuario nunca elige modelo. Ante cualquier fallo se devuelve "general".
+ */
+async function clasificarEspecialista(texto: string, env: any): Promise<SpecialistId> {
+  const prompt = [
+    "Clasifica la peticion del usuario en UNA sola categoria. Responde SOLO con la palabra de la categoria, sin explicacion ni puntuacion.",
+    "Categorias: general (conversacion normal o preguntas generales), investigador (buscar o investigar en la web, noticias, datos actuales, resumir una URL), programador (escribir, depurar o revisar codigo, repositorios, GitHub, errores de software, scripts, funciones), negocio (Stripe, pagos, ingresos, clientes, facturacion, ventas), imagen (generar o crear imagenes), oficina (Notion, Linear, tareas de equipo, productividad, herramientas MCP).",
+    `Peticion: """${texto.slice(0, 500)}"""`,
+  ].join("\n");
+  const run = env.AI.run("@cf/zai-org/glm-4.7-flash" as any, {
+    messages: [{ role: "user", content: prompt }],
+    max_tokens: 8,
+  } as any);
+  const timeout = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error("timeout clasificador")), 3000),
+  );
+  const result: any = await Promise.race([run, timeout]);
+  const raw = String(result?.response ?? result?.choices?.[0]?.message?.content ?? "").toLowerCase();
+  const ids: SpecialistId[] = ["investigador", "programador", "negocio", "imagen", "oficina", "general"];
+  return ids.find((id) => raw.includes(id)) ?? "general";
 }
 
 export class ChatAgent extends AIChatAgent<Env> {
@@ -159,7 +183,11 @@ export class ChatAgent extends AIChatAgent<Env> {
       .filter((p: any) => p.type === "text")
       .map((p: any) => String(p.text ?? ""))
       .join(" ");
-    const especialista = tieneImagen ? "general" : detectSpecialist(textoUsuario);
+    let especialista: SpecialistId = tieneImagen ? "general" : detectSpecialist(textoUsuario);
+    if (!tieneImagen && especialista === "general" && textoUsuario.trim()) {
+      // Las palabras clave no han decidido: clasifica la intencion con un modelo rapido.
+      especialista = await clasificarEspecialista(textoUsuario, this.env).catch(() => especialista);
+    }
     const cfgEspecialista = SPECIALISTS[especialista];
     const bloqueEspecialista =
       especialista === "general"

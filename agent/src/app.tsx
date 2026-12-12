@@ -285,6 +285,7 @@ function ChatBody({
 }) {
   const [connected, setConnected] = useState(false);
   const [showConnectors, setShowConnectors] = useState(false);
+  const [menuFunciones, setMenuFunciones] = useState(false);
   const [accountPanel, setAccountPanel] = useState<string | null>(null);
   const [input, setInput] = useState("");
 
@@ -594,6 +595,24 @@ function ChatBody({
     sendMessage({ role: "user", parts });
     if (textareaRef.current) textareaRef.current.style.height = "auto";
   }, [input, attachments, isStreaming, sendMessage, connected, messages, conversationId, setMessages]);
+
+  function insertarPlantilla(texto: string) {
+    setInput(texto);
+    setMenuFunciones(false);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }
+
+  const estiloBotonMenu = {
+    background: "var(--brand-surface-2)",
+    border: "1px solid var(--brand-line)",
+    borderRadius: 10,
+    padding: "10px 12px",
+    fontSize: 13,
+    fontWeight: 600,
+    color: "var(--brand-text)",
+    cursor: "pointer" as const,
+    textAlign: "left" as const,
+  };
 
   return (
     <div
@@ -1064,7 +1083,55 @@ function ChatBody({
             </div>
           )}
 
-          <div className="flex items-end gap-3 rounded-xl border border-kumo-line bg-kumo-base p-3 shadow-sm focus-within:ring-2 focus-within:ring-kumo-ring focus-within:border-transparent transition-shadow">
+          {menuFunciones && (
+            <div className="mb-3 rounded-2xl border border-kumo-line bg-kumo-base p-3 shadow-lg">
+              <p style={{ color: "var(--brand-muted)", fontSize: 12, margin: "0 0 12px" }}>
+                Automático: pide lo que necesites y se invoca solo el agente adecuado (código, imagen, investigación, negocio, oficina), sin elegir modelos.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".08em", color: "var(--brand-muted)", marginBottom: 8 }}>CREAR</div>
+                  <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Genera una imagen de: ")}>🖼️ Generar imagen</button>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".08em", color: "var(--brand-muted)", marginBottom: 8 }}>CONECTAR</div>
+                  <button
+                    type="button"
+                    style={estiloBotonMenu}
+                    onClick={() => {
+                      setMenuFunciones(false);
+                      setShowConnectors(true);
+                    }}
+                  >
+                    🔗 Conectores — GitHub · Stripe · Notion · Linear · MCP personalizado
+                  </button>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".08em", color: "var(--brand-muted)", marginBottom: 8 }}>HERRAMIENTAS</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
+                    <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Resume esta URL: ")}>🌐 Resumir una URL</button>
+                    <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("¿Qué recuerdas de mí?")}>🧠 Ver mi memoria</button>
+                    <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Guarda en tu memoria que: ")}>💾 Guardar un dato</button>
+                    <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Muestra mis tareas programadas")}>⏰ Tareas programadas</button>
+                    <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Recuérdame: ")}>🔔 Crear recordatorio</button>
+                    <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Calcula: ")}>🧮 Calcular</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-end gap-2 sm:gap-3 rounded-xl border border-kumo-line bg-kumo-base p-3 shadow-sm focus-within:ring-2 focus-within:ring-kumo-ring focus-within:border-transparent transition-shadow">
+            <button
+              type="button"
+              className="brand-new shrink-0"
+              style={{ fontSize: 18, lineHeight: 1, padding: "9px 12px" }}
+              aria-label="Abrir menú de funciones"
+              title="Funciones"
+              onClick={() => setMenuFunciones((v) => !v)}
+            >
+              +
+            </button>
             <Button
               type="button"
               variant="ghost"
