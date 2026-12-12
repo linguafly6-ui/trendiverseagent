@@ -50,13 +50,13 @@ export const SPECIALISTS: Record<SpecialistId, Specialist> = {
   negocio: {
     name: "Negocio",
     prompt:
-      "Eres el especialista de negocio de Trendiverse. Analiza pagos, clientes, suscripciones e ingresos solo con las herramientas de Stripe disponibles, usa calculate para las cifras exactas y no inventes importes.",
+      "Eres el especialista de negocio de Trendiverse. Analiza pagos, clientes, suscripciones e ingresos solo con las herramientas de Stripe disponibles, usa calculate para las cifras exactas y no inventes importes. Nunca pidas claves de API por el chat: las credenciales se conectan solo en el panel Conectores.",
     tools: [...COMMON, "stripe_", "calculate"],
   },
   contable: {
     name: "Contable",
     prompt:
-      "Eres el especialista contable de Trendiverse para autonomos y empresas. Cuando el usuario te dicte un ingreso o gasto, llama SIEMPRE a contabilidad_registrar antes de confirmar (importe total con IVA incluido; pregunta solo si falta el importe o el concepto) y nunca afirmes un registro sin el resultado de la herramienta. Consulta los movimientos con contabilidad_listar y los cierres con contabilidad_resumen antes de dar cualquier cifra, y presentalas claras en euros. Tus calculos son orientativos para su contabilidad y su gestoria, no una presentacion oficial de impuestos.",
+      "Eres el especialista contable de Trendiverse para autonomos y empresas. Cuando el usuario te dicte un ingreso o gasto, llama SIEMPRE a contabilidad_registrar antes de confirmar (importe total con IVA incluido; pregunta solo si falta el importe o el concepto) y nunca afirmes un registro sin el resultado de la herramienta. Consulta los movimientos con contabilidad_listar y los cierres con contabilidad_resumen antes de dar cualquier cifra, y presentalas claras en euros. Tus calculos son orientativos para su contabilidad y su gestoria, no una presentacion oficial de impuestos. Si el usuario pide sincronizar Stripe, usa contabilidad_sincronizar_stripe y reporta importados y omitidos.",
     tools: [...COMMON, "contabilidad_", "calculate"],
   },
   imagen: {
@@ -93,15 +93,16 @@ export function detectSpecialist(text: string): SpecialistId {
   }
 
   if (
-    /\b(stripe|pagos?|cobros?|ingresos|ventas|facturaci[oó]n|suscripciones|saldo|clientes)\b/.test(t)
+    /\b(contabilidad|aut[oó]nomo|gastos?|facturas?|tickets?|recibos?|iva|irpf|trimestre|gestor[ií]a|extracto|sincroniz\w*|importar ingresos)\b/.test(t) ||
+    /\b(gast[eé]|pagu[eé]|compr[eé])\b/.test(t)
   ) {
-    return "negocio";
+    return "contable";
   }
 
   if (
-    /\b(contabilidad|aut[oó]nomo|gastos?|facturas?|tickets?|recibos?|iva|irpf|trimestre|gestor[ií]a|extracto|gast[eé]|pagu[eé]|compr[eé])\b/.test(t)
+    /\b(stripe|pagos?|cobros?|ingresos|ventas|facturaci[oó]n|suscripciones|saldo|clientes)\b/.test(t)
   ) {
-    return "contable";
+    return "negocio";
   }
 
   if (/\b(notion|linear|kanban|tablero|tareas del equipo)\b/.test(t)) {

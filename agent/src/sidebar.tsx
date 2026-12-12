@@ -224,6 +224,9 @@ export function ConversationSidebar({
         <button className="brand-nav-item" onClick={() => onNavigate?.("billing")}>
           Facturación
         </button>
+        <button className="brand-nav-item" onClick={() => onNavigate?.("contabilidad")}>
+          Contabilidad
+        </button>
       </nav>
 
       <div className="brand-list">

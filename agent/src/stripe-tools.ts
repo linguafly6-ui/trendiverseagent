@@ -2,7 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { decryptToken } from "./crypto";
 
-async function getToken(env: any, tenantId: string): Promise<string | null> {
+export async function getToken(env: any, tenantId: string): Promise<string | null> {
   const row = await env.DB.prepare(
     "SELECT token FROM connector_tokens WHERE tenant_id = ? AND provider = 'stripe'",
   )

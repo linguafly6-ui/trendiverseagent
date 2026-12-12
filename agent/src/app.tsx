@@ -16,7 +16,7 @@ import { Toasty, useKumoToastManager } from "@cloudflare/kumo/components/toast";
 import { Streamdown } from "streamdown";
 import { ConversationSidebar, saveConversation } from "./sidebar";
 import { ConnectorsPanel } from "./connectors-panel";
-import { BillingPanel, SettingsPanel, UsagePanel } from "./account-panels";
+import { BillingPanel, ContabilidadPanel, SettingsPanel, UsagePanel } from "./account-panels";
 import { code } from "@streamdown/code";
 import {
   PaperPlaneRightIcon,
@@ -698,6 +698,7 @@ function ChatBody({
       {accountPanel === "usage" && <UsagePanel onClose={() => setAccountPanel(null)} />}
       {accountPanel === "settings" && <SettingsPanel onClose={() => setAccountPanel(null)} />}
       {accountPanel === "billing" && <BillingPanel onClose={() => setAccountPanel(null)} />}
+      {accountPanel === "contabilidad" && <ContabilidadPanel onClose={() => setAccountPanel(null)} />}
       <header className="px-3 sm:px-5 py-4 bg-kumo-base border-b border-kumo-line">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -1159,7 +1160,16 @@ function ChatBody({
                     <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Muestra mis tareas programadas")}>⏰ Tareas programadas</button>
                     <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Recuérdame: ")}>🔔 Crear recordatorio</button>
                     <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Calcula: ")}>🧮 Calcular</button>
-                    <button type="button" style={estiloBotonMenu} onClick={() => insertarPlantilla("Apunta en contabilidad: ")}>🧾 Contabilidad</button>
+                    <button
+                      type="button"
+                      style={estiloBotonMenu}
+                      onClick={() => {
+                        setMenuFunciones(false);
+                        setAccountPanel("contabilidad");
+                      }}
+                    >
+                      🧾 Contabilidad
+                    </button>
                   </div>
                 </div>
               </div>

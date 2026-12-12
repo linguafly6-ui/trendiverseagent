@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { getToken } from "./stripe-tools";
 
 // Herramientas contables del agente (autonomo/empresa, por tenant).
 // Los importes llegan en euros (total con IVA incluido) y se guardan en centimos.
@@ -20,6 +21,69 @@ function trimestreActual(): { desde: string; hasta: string } {
   return {
     desde: desdeDate.toISOString().slice(0, 10),
     hasta: hastaDate.toISOString().slice(0, 10),
+  };
+}
+
+export function desglosarIva(totalCents: number, pct: number) {
+  const ivaCents = pct > 0 ? Math.round((totalCents * pct) / (100 + pct)) : 0;
+  return { baseCents: totalCents - ivaCents, ivaCents };
+}
+
+export async function registrarMovimientoDb(env: any, tenantId: string, input: {
+  tipo: string;
+  concepto: string;
+  fecha?: string;
+  categoria?: string;
+  total_euros: number;
+  iva_porcentaje?: number;
+  metodo_pago?: string | null;
+  contraparte?: string | null;
+  factura_ref?: string | null;
+  notas?: string | null;
+  origen?: string;
+  externo_id?: string | null;
+}) {
+  const fechaOk = /^\d{4}-\d{2}-\d{2}$/.test(input.fecha ?? "") ? (input.fecha as string) : fechaHoy();
+  const pct = typeof input.iva_porcentaje === "number" ? input.iva_porcentaje : 21;
+  const totalCents = Math.round(Number(input.total_euros) * 100);
+  const { baseCents, ivaCents } = desglosarIva(totalCents, pct);
+  const cat = String(input.categoria ?? "otros").trim().toLowerCase().slice(0, 60) || "otros";
+
+  const res: any = await env.DB.prepare(
+    "INSERT OR IGNORE INTO contabilidad_movimientos (tenant_id, fecha, tipo, concepto, categoria, base_cents, iva_porcentaje, iva_cents, total_cents, metodo_pago, contraparte, factura_ref, notas, origen, externo_id, created_at) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  )
+    .bind(
+      tenantId,
+      fechaOk,
+      input.tipo,
+      String(input.concepto).slice(0, 200),
+      cat,
+      baseCents,
+      pct,
+      ivaCents,
+      totalCents,
+      input.metodo_pago ?? null,
+      input.contraparte ?? null,
+      input.factura_ref ?? null,
+      input.notas ?? null,
+      input.origen ?? "manual",
+      input.externo_id ?? null,
+      Date.now(),
+    )
+    .run();
+
+  return {
+    id: res?.meta?.last_row_id ?? null,
+    creado: (res?.meta?.changes ?? 0) > 0,
+    fecha: fechaOk,
+    tipo: input.tipo,
+    concepto: String(input.concepto),
+    categoria: cat,
+    baseCents,
+    ivaPorcentaje: pct,
+    ivaCents,
+    totalCents,
   };
 }
 
@@ -44,46 +108,30 @@ export function buildContabilidadTools(env: any, tenantId: string) {
         notas: z.string().optional(),
       }),
       execute: async ({ tipo, concepto, total_euros, fecha, categoria, iva_porcentaje, metodo_pago, contraparte, factura_ref, notas }: any) => {
-        const fechaOk = /^\d{4}-\d{2}-\d{2}$/.test(fecha ?? "") ? fecha : fechaHoy();
-        const pct = typeof iva_porcentaje === "number" ? iva_porcentaje : 21;
-        const totalCents = Math.round(Number(total_euros) * 100);
-        const ivaCents = pct > 0 ? Math.round((totalCents * pct) / (100 + pct)) : 0;
-        const baseCents = totalCents - ivaCents;
-        const cat = String(categoria ?? "otros").trim().toLowerCase().slice(0, 60) || "otros";
-
-        const res: any = await env.DB.prepare(
-          "INSERT INTO contabilidad_movimientos (tenant_id, fecha, tipo, concepto, categoria, base_cents, iva_porcentaje, iva_cents, total_cents, metodo_pago, contraparte, factura_ref, notas, origen, created_at) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?)",
-        )
-          .bind(
-            tenantId,
-            fechaOk,
-            tipo,
-            String(concepto).slice(0, 200),
-            cat,
-            baseCents,
-            pct,
-            ivaCents,
-            totalCents,
-            metodo_pago ?? null,
-            contraparte ?? null,
-            factura_ref ?? null,
-            notas ?? null,
-            Date.now(),
-          )
-          .run();
+        const r = await registrarMovimientoDb(env, tenantId, {
+          tipo,
+          concepto,
+          fecha,
+          categoria,
+          total_euros,
+          iva_porcentaje,
+          metodo_pago,
+          contraparte,
+          factura_ref,
+          notas,
+        });
 
         return {
-          registrado: true,
-          id: res?.meta?.last_row_id ?? null,
-          tipo,
-          fecha: fechaOk,
-          concepto: String(concepto),
-          categoria: cat,
-          base_euros: euros(baseCents),
-          iva_porcentaje: pct,
-          iva_euros: euros(ivaCents),
-          total_euros: euros(totalCents),
+          registrado: r.creado,
+          id: r.id,
+          tipo: r.tipo,
+          fecha: r.fecha,
+          concepto: r.concepto,
+          categoria: r.categoria,
+          base_euros: euros(r.baseCents),
+          iva_porcentaje: r.ivaPorcentaje,
+          iva_euros: euros(r.ivaCents),
+          total_euros: euros(r.totalCents),
         };
       },
     }),
@@ -179,6 +227,63 @@ export function buildContabilidadTools(env: any, tenantId: string) {
           })),
           nota: "Cifras orientativas calculadas desde los movimientos registrados; la presentacion oficial corresponde a la gestoria.",
         };
+      },
+    }),
+
+    contabilidad_sincronizar_stripe: tool({
+      description:
+        "Sincroniza los ingresos cobrados en la cuenta de Stripe conectada del usuario (cargos pagados de los ultimos N dias) a la contabilidad, sin duplicar los ya registrados. Usalo cuando pida sincronizar o importar sus ingresos de Stripe. Requiere tener conectada la clave de Stripe en Conectores.",
+      inputSchema: z.object({
+        dias: z.number().optional().describe("Dias hacia atras a revisar, por defecto 30 (maximo 365)"),
+      }),
+      execute: async ({ dias }: any) => {
+        const token = await getToken(env, tenantId);
+        if (!token) {
+          return { error: "Stripe no esta conectado. Conecta tu clave de Stripe en el panel de Conectores para sincronizar ingresos." };
+        }
+        const n = Math.min(Math.max(Number(dias ?? 30) || 30, 1), 365);
+        const desdeTs = Math.floor(Date.now() / 1000) - n * 86400;
+        let importados = 0;
+        let omitidos = 0;
+        let cursor: string | undefined;
+
+        for (let pagina = 0; pagina < 5; pagina++) {
+          const params = new URLSearchParams({ limit: "100", "created[gte]": String(desdeTs) });
+          if (cursor) params.set("starting_after", cursor);
+          const resp = await fetch(`https://api.stripe.com/v1/charges?${params}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!resp.ok) {
+            return { error: `Stripe devolvio ${resp.status}: ${(await resp.text()).slice(0, 200)}` };
+          }
+          const data: any = await resp.json();
+          const cargos = data.data ?? [];
+          if (!cargos.length) break;
+
+          for (const ch of cargos) {
+            if (!ch.paid || ch.status !== "succeeded") continue;
+            const fecha = new Date((ch.created ?? 0) * 1000).toISOString().slice(0, 10);
+            const concepto = `Cobro Stripe${ch.description ? " - " + String(ch.description).slice(0, 80) : ""}`;
+            const r = await registrarMovimientoDb(env, tenantId, {
+              tipo: "ingreso",
+              concepto,
+              fecha,
+              categoria: "ventas",
+              total_euros: Number(ch.amount ?? 0) / 100,
+              iva_porcentaje: 0,
+              metodo_pago: "stripe",
+              origen: "stripe",
+              externo_id: String(ch.id),
+            });
+            if (r.creado) importados++;
+            else omitidos++;
+          }
+
+          cursor = cargos[cargos.length - 1]?.id;
+          if (!data.has_more || !cursor) break;
+        }
+
+        return { sincronizados: importados, omitidos, dias: n };
       },
     }),
   };

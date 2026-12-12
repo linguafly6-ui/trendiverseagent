@@ -12,6 +12,7 @@ import {
   getSession, getTenant, getUsageSummary, issueApiKey, recordUsage,
   tenantIdForApiKey, updateTenantSettings, type Tenant,
 } from "./db";
+import { registrarMovimientoDb } from "./contabilidad";
 
 const AGENT_NAME = "chat-agent";
 
@@ -97,6 +98,16 @@ export async function handleApi(request: Request, env: any, url: URL): Promise<R
   }
   if (request.method === "GET" && url.pathname.startsWith("/api/blog/")) {
     return getPost(env, url.pathname.slice("/api/blog/".length));
+  }
+  if (request.method === "DELETE" && url.pathname.startsWith("/api/contabilidad/")) {
+    const session = await authenticate(request, env);
+    if (!session) return json({ error: "No autenticado" }, 401);
+    const id = Number(url.pathname.split("/").pop());
+    if (!Number.isInteger(id) || id <= 0) return json({ error: "id invalido" }, 400);
+    await env.DB.prepare("DELETE FROM contabilidad_movimientos WHERE id = ? AND tenant_id = ?")
+      .bind(id, session.tenant_id)
+      .run();
+    return json({ ok: true });
   }
   try {
     switch (route) {
@@ -277,6 +288,74 @@ export async function handleApi(request: Request, env: any, url: URL): Promise<R
             "Content-Disposition": `attachment; filename="contabilidad-${desde}-${hasta}.csv"`,
           },
         });
+      }
+
+      case "GET /api/contabilidad": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        const ahora = new Date();
+        const mesInicio = Math.floor(ahora.getUTCMonth() / 3) * 3;
+        const desdeRaw = url.searchParams.get("desde") ?? "";
+        const hastaRaw = url.searchParams.get("hasta") ?? "";
+        const desde = /^\d{4}-\d{2}-\d{2}$/.test(desdeRaw)
+          ? desdeRaw
+          : new Date(Date.UTC(ahora.getUTCFullYear(), mesInicio, 1)).toISOString().slice(0, 10);
+        const hasta = /^\d{4}-\d{2}-\d{2}$/.test(hastaRaw)
+          ? hastaRaw
+          : new Date(Date.UTC(ahora.getUTCFullYear(), mesInicio + 3, 0)).toISOString().slice(0, 10);
+        const rows: any = await env.DB.prepare(
+          "SELECT id, fecha, tipo, concepto, categoria, base_cents, iva_porcentaje, iva_cents, total_cents, metodo_pago, contraparte, factura_ref, notas " +
+            "FROM contabilidad_movimientos WHERE tenant_id = ? AND fecha >= ? AND fecha <= ? ORDER BY fecha DESC, id DESC LIMIT 500",
+        )
+          .bind(tenant.id, desde, hasta)
+          .all();
+        const eur = (c: number) => Math.round((Number(c) / 100) * 100) / 100;
+        const movimientos = (rows.results ?? []).map((r: any) => ({
+          id: r.id,
+          fecha: r.fecha,
+          tipo: r.tipo,
+          concepto: r.concepto,
+          categoria: r.categoria,
+          base_euros: eur(r.base_cents),
+          iva_porcentaje: r.iva_porcentaje,
+          iva_euros: eur(r.iva_cents),
+          total_euros: eur(r.total_cents),
+          metodo_pago: r.metodo_pago,
+          contraparte: r.contraparte,
+          factura_ref: r.factura_ref,
+          notas: r.notas,
+        }));
+        const suma = (tipo: string, campo: string) =>
+          Math.round(movimientos.filter((m: any) => m.tipo === tipo).reduce((acc: number, m: any) => acc + Number(m[campo] ?? 0), 0) * 100) / 100;
+        return json({
+          periodo: { desde, hasta },
+          resumen: {
+            ingresos_total_euros: suma("ingreso", "total_euros"),
+            gastos_total_euros: suma("gasto", "total_euros"),
+            iva_repercutido_euros: suma("ingreso", "iva_euros"),
+            iva_deducible_euros: suma("gasto", "iva_euros"),
+            beneficio_euros: Math.round((suma("ingreso", "total_euros") - suma("gasto", "total_euros")) * 100) / 100,
+          },
+          movimientos,
+        });
+      }
+
+      case "POST /api/contabilidad": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        if (!accesoPermitido(tenant)) {
+          return json({ error: "Necesitas una suscripcion activa para usar el asistente." }, 402);
+        }
+        const body = (await request.json().catch(() => ({}))) as any;
+        if (!["ingreso", "gasto"].includes(body.tipo) || !String(body.concepto ?? "").trim() || !(Number(body.total_euros) > 0)) {
+          return json({ error: "tipo, concepto y total_euros son obligatorios" }, 400);
+        }
+        const r = await registrarMovimientoDb(env, tenant.id, { ...body, origen: "formulario" });
+        return json({ ok: true, id: r.id }, 201);
       }
 
       case "GET /api/me": {

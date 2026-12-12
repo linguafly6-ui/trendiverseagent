@@ -1,4 +1,4 @@
-import { stripeTools } from "./stripe-tools";
+import { getToken, stripeTools } from "./stripe-tools";
 import { githubTools } from "./github-tools";
 import { createWorkersAI } from "workers-ai-provider";
 import { createAnthropic } from "@ai-sdk/anthropic";
@@ -44,7 +44,7 @@ function getModel(env: any, modelId: string, hasImage = false) {
 async function clasificarEspecialista(texto: string, env: any): Promise<SpecialistId> {
   const prompt = [
     "Clasifica la peticion del usuario en UNA sola categoria. Responde SOLO con la palabra de la categoria, sin explicacion ni puntuacion.",
-    "Categorias: general (conversacion normal o preguntas generales), investigador (buscar o investigar en la web, noticias, datos actuales, resumir una URL), programador (escribir, depurar o revisar codigo, repositorios, GitHub, errores de software, scripts, funciones, crear paginas web o landings), contable (contabilidad de autonomo o empresa, registrar gastos e ingresos, facturas, IVA, trimestres, gestoria), negocio (Stripe, pagos, ingresos, clientes, facturacion, ventas), imagen (generar o crear imagenes), oficina (Notion, Linear, tareas de equipo, productividad, herramientas MCP).",
+    "Categorias: general (conversacion normal o preguntas generales), investigador (buscar o investigar en la web, noticias, datos actuales, resumir una URL), programador (escribir, depurar o revisar codigo, repositorios, GitHub, errores de software, scripts, funciones, crear paginas web o landings), contable (contabilidad de autonomo o empresa, registrar gastos e ingresos, facturas, IVA, trimestres, gestoria, sincronizar ingresos de Stripe a la contabilidad), negocio (Stripe, pagos, ingresos, clientes, facturacion, ventas), imagen (generar o crear imagenes), oficina (Notion, Linear, tareas de equipo, productividad, herramientas MCP).",
     `Peticion: """${texto.slice(0, 500)}"""`,
   ].join("\n");
   const run = env.AI.run("@cf/zai-org/glm-4.7-flash" as any, {
@@ -184,7 +184,11 @@ export class ChatAgent extends AIChatAgent<Env> {
       .filter((p: any) => p.type === "text")
       .map((p: any) => String(p.text ?? ""))
       .join(" ");
-    let especialista: SpecialistId = tieneImagen ? "general" : detectSpecialist(textoUsuario);
+    const detectado = detectSpecialist(textoUsuario);
+    // Con imagen adjunta: general multimodal, salvo tickets/facturas en foto (contable + multimodal).
+    let especialista: SpecialistId = tieneImagen
+      ? (detectado === "contable" ? "contable" : "general")
+      : detectado;
     if (!tieneImagen && especialista === "general" && textoUsuario.trim()) {
       // Las palabras clave no han decidido: clasifica la intencion con un modelo rapido.
       especialista = await clasificarEspecialista(textoUsuario, this.env).catch(() => especialista);
@@ -194,6 +198,45 @@ export class ChatAgent extends AIChatAgent<Env> {
       especialista === "general"
         ? ""
         : `\n\nESPECIALISTA ACTIVO — ${cfgEspecialista.name}. ${cfgEspecialista.prompt}`;
+
+    // Sincronizacion Stripe determinista en servidor: se ejecuta aqui y el
+    // resultado se devuelve directamente como respuesta del asistente, sin
+    // pasar por el modelo (que podria afirmar una sync que nunca ocurrio).
+    if (especialista === "contable" && /sincroniz/i.test(textoUsuario)) {
+      let textoSync: string;
+      try {
+        const tokenSync = await getToken(this.env, tenant.id);
+        if (!tokenSync) {
+          textoSync =
+            "Stripe no esta conectado en esta cuenta, asi que no se ha sincronizado nada. Conecta tu clave de Stripe en el panel Conectores (icono de la cabecera) y vuelve a pedirme la sincronizacion.";
+        } else {
+          const toolsSync: any = buildContabilidadTools(this.env, tenant.id);
+          const r: any = await toolsSync.contabilidad_sincronizar_stripe.execute(
+            { dias: 30 },
+            { toolCallId: "sync-direct", messages: [] } as any,
+          );
+          textoSync = r?.error
+            ? `No se pudo sincronizar Stripe: ${r.error}`
+            : `Sincronizacion de Stripe terminada: ${r?.sincronizados ?? 0} ingresos importados a tu contabilidad y ${r?.omitidos ?? 0} omitidos por duplicados (ultimos ${r?.dias ?? 30} dias).`;
+        }
+      } catch (e: any) {
+        textoSync = `Error al sincronizar Stripe: ${String(e?.message ?? e)}`;
+      }
+      const idTexto = crypto.randomUUID();
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          const push = (o: any) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(o)}\n\n`));
+          push({ type: "text-start", id: idTexto });
+          push({ type: "text-delta", id: idTexto, delta: textoSync });
+          push({ type: "text-end", id: idTexto });
+          controller.close();
+        },
+      });
+      return new Response(stream, {
+        headers: { "Content-Type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+      });
+    }
 
     // Memoria del usuario: se inyecta en el prompt para que la use sin tener que llamar a una tool
     let memorias = "";
@@ -226,7 +269,7 @@ export class ChatAgent extends AIChatAgent<Env> {
           }
           return c;
         })
-        .filter((c: any) => c.type !== "image" && c.type !== "file");
+        .filter((c: any) => c.type !== "file" && (tieneImagen || c.type !== "image"));
 
       return { ...m, content: filtrado };
     });
@@ -428,6 +471,11 @@ If the user asks to schedule a task, use the schedule tool to schedule the task.
           }
         })
       }, especialista, new Set(Object.keys(mcpTools))) as any,
+      // En acciones contables de registro/sync se exige llamada a herramienta
+      // (evita que el modelo afirme un registro/sync que nunca ejecuto).
+      ...(especialista === "contable" && /\b(registra|sincroniz|apunta|anota|guarda)\w*/i.test(textoUsuario)
+        ? { toolChoice: "required" as const }
+        : {}),
       stopWhen: stepCountIs(20),
       maxOutputTokens: 8192,
       onFinish: ({ usage }) => {
