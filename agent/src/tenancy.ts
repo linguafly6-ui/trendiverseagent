@@ -13,6 +13,7 @@ import {
   tenantIdForApiKey, updateTenantSettings, type Tenant,
 } from "./db";
 import { registrarMovimientoDb } from "./contabilidad";
+import { crearFacturaDb, emitirFacturaDb, generarPdfFactura, getFacturaDb, listarFacturasDb, marcarPagadaDb } from "./facturas";
 
 const AGENT_NAME = "chat-agent";
 
@@ -108,6 +109,36 @@ export async function handleApi(request: Request, env: any, url: URL): Promise<R
       .bind(id, session.tenant_id)
       .run();
     return json({ ok: true });
+  }
+  if (request.method === "DELETE" && url.pathname.startsWith("/api/facturas/")) {
+    const session = await authenticate(request, env);
+    if (!session) return json({ error: "No autenticado" }, 401);
+    const id = Number(url.pathname.split("/").pop());
+    if (!Number.isInteger(id) || id <= 0) return json({ error: "id invalido" }, 400);
+    const f: any = await getFacturaDb(env, session.tenant_id, id);
+    if (!f) return json({ error: "Factura no encontrada" }, 404);
+    if (f.estado !== "borrador") return json({ error: "Solo se pueden borrar facturas en borrador" }, 400);
+    await env.DB.prepare("DELETE FROM factura_lineas WHERE factura_id = ? AND tenant_id = ?")
+      .bind(id, session.tenant_id)
+      .run();
+    await env.DB.prepare("DELETE FROM facturas WHERE id = ? AND tenant_id = ?")
+      .bind(id, session.tenant_id)
+      .run();
+    return json({ ok: true });
+  }
+  if (request.method === "GET" && /^\/api\/facturas\/\d+\/pdf$/.test(url.pathname)) {
+    const session = await authenticate(request, env);
+    if (!session) return new Response("No autenticado", { status: 401 });
+    const id = Number(url.pathname.split("/")[3]);
+    const pdf = await generarPdfFactura(env, session.tenant_id, id);
+    if (!pdf) return json({ error: "Factura no encontrada" }, 404);
+    const f: any = await getFacturaDb(env, session.tenant_id, id);
+    return new Response(pdf, {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="factura-${f.numero ?? id}.pdf"`,
+      },
+    });
   }
   try {
     switch (route) {
@@ -288,6 +319,134 @@ export async function handleApi(request: Request, env: any, url: URL): Promise<R
             "Content-Disposition": `attachment; filename="contabilidad-${desde}-${hasta}.csv"`,
           },
         });
+      }
+
+      case "GET /api/facturas/emisor": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        const emisor: any = await env.DB.prepare(
+          "SELECT nombre, nif, direccion, email, telefono, iban, texto_pie FROM factura_emisor WHERE tenant_id = ?",
+        )
+          .bind(tenant.id)
+          .first<any>()
+          .catch(() => null);
+        return json({
+          emisor: {
+            nombre: emisor?.nombre ?? tenant.name ?? null,
+            nif: emisor?.nif ?? null,
+            direccion: emisor?.direccion ?? null,
+            email: emisor?.email ?? tenant.email ?? null,
+            telefono: emisor?.telefono ?? null,
+            iban: emisor?.iban ?? null,
+            texto_pie: emisor?.texto_pie ?? null,
+          },
+        });
+      }
+
+      case "PUT /api/facturas/emisor": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        const body = (await request.json().catch(() => ({}))) as any;
+        const campo = (v: any) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 300) : null);
+        await env.DB.prepare(
+          "INSERT INTO factura_emisor (tenant_id, nombre, nif, direccion, email, telefono, iban, texto_pie, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+            "ON CONFLICT(tenant_id) DO UPDATE SET nombre = excluded.nombre, nif = excluded.nif, direccion = excluded.direccion, email = excluded.email, telefono = excluded.telefono, iban = excluded.iban, texto_pie = excluded.texto_pie, updated_at = excluded.updated_at",
+        )
+          .bind(
+            tenant.id,
+            campo(body.nombre),
+            campo(body.nif),
+            campo(body.direccion),
+            campo(body.email),
+            campo(body.telefono),
+            campo(body.iban),
+            campo(body.texto_pie),
+            Date.now(),
+          )
+          .run();
+        return json({ ok: true });
+      }
+
+      case "GET /api/facturas": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        const eur = (c: number) => Math.round((Number(c) / 100) * 100) / 100;
+        const rows: any[] = await listarFacturasDb(env, tenant.id, {
+          estado: url.searchParams.get("estado") ?? undefined,
+          desde: url.searchParams.get("desde") ?? undefined,
+          hasta: url.searchParams.get("hasta") ?? undefined,
+        });
+        return json({
+          facturas: rows.map((r: any) => ({
+            id: r.id,
+            numero: r.numero,
+            estado: r.estado,
+            fecha: r.fecha,
+            fecha_emision: r.fecha_emision,
+            vencimiento: r.vencimiento,
+            cliente_nombre: r.cliente_nombre,
+            subtotal_euros: eur(r.subtotal_cents),
+            iva_euros: eur(r.iva_cents),
+            total_euros: eur(r.total_cents),
+          })),
+        });
+      }
+
+      case "POST /api/facturas": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        if (!accesoPermitido(tenant)) {
+          return json({ error: "Necesitas una suscripcion activa para usar el asistente." }, 402);
+        }
+        const body = (await request.json().catch(() => ({}))) as any;
+        try {
+          const f: any = await crearFacturaDb(env, tenant.id, body);
+          return json({ ok: true, id: f.id, numero: f.numero, estado: f.estado, total_euros: Math.round((f.total_cents / 100) * 100) / 100 }, 201);
+        } catch (e: any) {
+          return json({ error: String(e?.message ?? e) }, 400);
+        }
+      }
+
+      case "POST /api/facturas/emitir": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        if (!accesoPermitido(tenant)) {
+          return json({ error: "Necesitas una suscripcion activa para usar el asistente." }, 402);
+        }
+        const body = (await request.json().catch(() => ({}))) as any;
+        try {
+          const f: any = await emitirFacturaDb(env, tenant.id, Number(body.id));
+          return json({ ok: true, id: f.id, numero: f.numero, estado: f.estado, total_euros: Math.round((f.total_cents / 100) * 100) / 100 });
+        } catch (e: any) {
+          return json({ error: String(e?.message ?? e) }, 400);
+        }
+      }
+
+      case "POST /api/facturas/pagada": {
+        const session = await authenticate(request, env);
+        if (!session) return json({ error: "No autenticado" }, 401);
+        const tenant = await getTenant(env, session.tenant_id);
+        if (!tenant) return json({ error: "Tenant no encontrado" }, 404);
+        if (!accesoPermitido(tenant)) {
+          return json({ error: "Necesitas una suscripcion activa para usar el asistente." }, 402);
+        }
+        const body = (await request.json().catch(() => ({}))) as any;
+        try {
+          const f: any = await marcarPagadaDb(env, tenant.id, Number(body.id));
+          return json({ ok: true, id: f.id, numero: f.numero, estado: f.estado, total_euros: Math.round((f.total_cents / 100) * 100) / 100 });
+        } catch (e: any) {
+          return json({ error: String(e?.message ?? e) }, 400);
+        }
       }
 
       case "GET /api/contabilidad": {

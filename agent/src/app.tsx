@@ -16,7 +16,7 @@ import { Toasty, useKumoToastManager } from "@cloudflare/kumo/components/toast";
 import { Streamdown } from "streamdown";
 import { ConversationSidebar, saveConversation } from "./sidebar";
 import { ConnectorsPanel } from "./connectors-panel";
-import { BillingPanel, ContabilidadPanel, SettingsPanel, UsagePanel } from "./account-panels";
+import { BillingPanel, ContabilidadPanel, FacturasPanel, SettingsPanel, UsagePanel } from "./account-panels";
 import { code } from "@streamdown/code";
 import {
   PaperPlaneRightIcon,
@@ -699,6 +699,7 @@ function ChatBody({
       {accountPanel === "settings" && <SettingsPanel onClose={() => setAccountPanel(null)} />}
       {accountPanel === "billing" && <BillingPanel onClose={() => setAccountPanel(null)} />}
       {accountPanel === "contabilidad" && <ContabilidadPanel onClose={() => setAccountPanel(null)} />}
+      {accountPanel === "facturas" && <FacturasPanel onClose={() => setAccountPanel(null)} />}
       <header className="px-3 sm:px-5 py-4 bg-kumo-base border-b border-kumo-line">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -1169,6 +1170,16 @@ function ChatBody({
                       }}
                     >
                       🧾 Contabilidad
+                    </button>
+                    <button
+                      type="button"
+                      style={estiloBotonMenu}
+                      onClick={() => {
+                        setMenuFunciones(false);
+                        setAccountPanel("facturas");
+                      }}
+                    >
+                      📄 Facturas
                     </button>
                   </div>
                 </div>

@@ -16,6 +16,7 @@ import {
 import { z } from "zod";
 import { buildTools } from "./tools";
 import { buildContabilidadTools } from "./contabilidad";
+import { buildFacturasTools } from "./facturas";
 import { detectSpecialist, filtrarHerramientas, SPECIALISTS, type SpecialistId } from "./specialists";
 
 function getModel(env: any, modelId: string, hasImage = false) {
@@ -358,6 +359,7 @@ If the user asks to schedule a task, use the schedule tool to schedule the task.
         ...(await stripeTools(this.env, tenant.id)),
         ...buildTools(this.env, String(this.name).split("__")[0]),
         ...buildContabilidadTools(this.env, tenant.id),
+        ...buildFacturasTools(this.env, tenant.id),
         // MCP tools from connected servers
         ...mcpTools,
 

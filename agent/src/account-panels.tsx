@@ -389,3 +389,238 @@ export function ContabilidadPanel({ onClose }: any) {
     </Overlay>
   );
 }
+
+export function FacturasPanel({ onClose }: any) {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const [emisor, setEmisor] = useState<any>({ nombre: "", nif: "", direccion: "", email: "", telefono: "", iban: "", texto_pie: "" });
+  const [facturas, setFacturas] = useState<any[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [cliente, setCliente] = useState({ nombre: "", nif: "", direccion: "", email: "", fecha: hoy, vencimiento: "", notas: "" });
+  const [lineas, setLineas] = useState<any[]>([{ descripcion: "", cantidad: "1", precio: "", iva: "21" }]);
+
+  const fmt = (n: any) => Number(n ?? 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+  const inputStyle = {
+    width: "100%",
+    padding: "10px 12px",
+    borderRadius: 8,
+    border: "1px solid var(--brand-line)",
+    background: "var(--brand-surface-2)",
+    color: "var(--brand-text)",
+    fontSize: 14,
+  } as const;
+  const lbl = { display: "block", fontSize: 12, color: "var(--brand-muted)", marginBottom: 5 } as const;
+  const btnMini = {
+    padding: "6px 10px",
+    borderRadius: 8,
+    border: "1px solid var(--brand-line)",
+    background: "var(--brand-surface-2)",
+    color: "var(--brand-text)",
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: "pointer",
+    textDecoration: "none",
+    whiteSpace: "nowrap",
+  } as const;
+
+  async function cargarFacturas() {
+    const r = await fetch("/api/facturas");
+    const d: any = await r.json().catch(() => null);
+    if (r.ok && d) setFacturas(d.facturas ?? []);
+  }
+
+  useEffect(() => {
+    (async () => {
+      const r = await fetch("/api/facturas/emisor");
+      const d: any = await r.json().catch(() => null);
+      if (r.ok && d?.emisor) {
+        setEmisor({
+          nombre: d.emisor.nombre ?? "",
+          nif: d.emisor.nif ?? "",
+          direccion: d.emisor.direccion ?? "",
+          email: d.emisor.email ?? "",
+          telefono: d.emisor.telefono ?? "",
+          iban: d.emisor.iban ?? "",
+          texto_pie: d.emisor.texto_pie ?? "",
+        });
+      }
+      await cargarFacturas();
+    })();
+  }, []);
+
+  async function guardarEmisor(e: any) {
+    e.preventDefault();
+    setMsg(null);
+    const r = await fetch("/api/facturas/emisor", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(emisor),
+    });
+    setMsg(r.ok ? "Datos del emisor guardados." : "No se pudieron guardar los datos del emisor.");
+  }
+
+  async function crearFactura(e: any) {
+    e.preventDefault();
+    setMsg(null);
+    const r = await fetch("/api/facturas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cliente_nombre: cliente.nombre,
+        cliente_nif: cliente.nif || undefined,
+        cliente_direccion: cliente.direccion || undefined,
+        cliente_email: cliente.email || undefined,
+        fecha: cliente.fecha || undefined,
+        vencimiento: cliente.vencimiento || undefined,
+        notas: cliente.notas || undefined,
+        lineas: lineas.map((l) => ({
+          descripcion: l.descripcion,
+          cantidad: Number(l.cantidad),
+          precio_euros_sin_iva: Number(l.precio),
+          iva_porcentaje: Number(l.iva),
+        })),
+      }),
+    });
+    const d: any = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      setMsg(d.error ?? "No se pudo crear la factura.");
+      return;
+    }
+    setMsg("Borrador creado. Puedes emitirlo cuando esté listo.");
+    setCliente({ nombre: "", nif: "", direccion: "", email: "", fecha: hoy, vencimiento: "", notas: "" });
+    setLineas([{ descripcion: "", cantidad: "1", precio: "", iva: "21" }]);
+    await cargarFacturas();
+  }
+
+  async function accion(id: number, path: string, okMsg: string) {
+    setMsg(null);
+    const r = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    const d: any = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      setMsg(d.error ?? "No se pudo completar la acción.");
+      return;
+    }
+    setMsg(okMsg);
+    await cargarFacturas();
+  }
+
+  async function borrar(id: number) {
+    if (!confirm("¿Borrar este borrador? Esta acción no se puede deshacer.")) return;
+    await fetch(`/api/facturas/${id}`, { method: "DELETE" });
+    await cargarFacturas();
+  }
+
+  function setLinea(idx: number, campo: string, valor: string) {
+    setLineas((prev) => prev.map((l, i) => (i === idx ? { ...l, [campo]: valor } : l)));
+  }
+
+  return (
+    <Overlay title="Facturas" onClose={onClose}>
+      <form onSubmit={guardarEmisor} style={{ marginBottom: 28 }}>
+        <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>Tus datos (emisor)</h3>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
+          <label style={lbl}>Nombre / razón social<input value={emisor.nombre} onChange={(e) => setEmisor({ ...emisor, nombre: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>NIF<input value={emisor.nif} onChange={(e) => setEmisor({ ...emisor, nif: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>Dirección<input value={emisor.direccion} onChange={(e) => setEmisor({ ...emisor, direccion: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>Email<input type="email" value={emisor.email} onChange={(e) => setEmisor({ ...emisor, email: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>Teléfono<input value={emisor.telefono} onChange={(e) => setEmisor({ ...emisor, telefono: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>IBAN<input value={emisor.iban} onChange={(e) => setEmisor({ ...emisor, iban: e.target.value })} placeholder="ES00 …" style={inputStyle} /></label>
+          <label style={lbl}>Texto al pie de factura<input value={emisor.texto_pie} onChange={(e) => setEmisor({ ...emisor, texto_pie: e.target.value })} placeholder="Condiciones de pago…" style={inputStyle} /></label>
+        </div>
+        <button type="submit" style={{ marginTop: 12, padding: "10px 16px", borderRadius: 8, border: "1px solid var(--brand-line)", background: "var(--brand-surface-2)", color: "var(--brand-text)", fontWeight: 600, cursor: "pointer" }}>
+          Guardar emisor
+        </button>
+      </form>
+
+      <form onSubmit={crearFactura} style={{ marginBottom: 28 }}>
+        <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>Nueva factura (borrador)</h3>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+          <label style={lbl}>Cliente *<input value={cliente.nombre} onChange={(e) => setCliente({ ...cliente, nombre: e.target.value })} required placeholder="Nombre o empresa" style={inputStyle} /></label>
+          <label style={lbl}>NIF cliente<input value={cliente.nif} onChange={(e) => setCliente({ ...cliente, nif: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>Dirección cliente<input value={cliente.direccion} onChange={(e) => setCliente({ ...cliente, direccion: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>Email cliente<input type="email" value={cliente.email} onChange={(e) => setCliente({ ...cliente, email: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>Fecha<input type="date" value={cliente.fecha} onChange={(e) => setCliente({ ...cliente, fecha: e.target.value })} style={inputStyle} /></label>
+          <label style={lbl}>Vencimiento<input type="date" value={cliente.vencimiento} onChange={(e) => setCliente({ ...cliente, vencimiento: e.target.value })} style={inputStyle} /></label>
+        </div>
+
+        <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+          {lineas.map((l: any, i: number) => (
+            <div key={i} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <input value={l.descripcion} onChange={(e) => setLinea(i, "descripcion", e.target.value)} required placeholder="Descripción del servicio/producto" style={{ ...inputStyle, flex: "1 1 180px" }} />
+              <input type="number" step="0.01" min="0" value={l.cantidad} onChange={(e) => setLinea(i, "cantidad", e.target.value)} required aria-label="Cantidad" style={{ ...inputStyle, width: 80 }} />
+              <input type="number" step="0.01" min="0" value={l.precio} onChange={(e) => setLinea(i, "precio", e.target.value)} required aria-label="Precio sin IVA (EUR)" placeholder="Precio s/IVA €" style={{ ...inputStyle, width: 120 }} />
+              <select value={l.iva} onChange={(e) => setLinea(i, "iva", e.target.value)} aria-label="Tipo de IVA" style={{ ...inputStyle, width: 90 }}>
+                <option value="21">21 %</option>
+                <option value="10">10 %</option>
+                <option value="4">4 %</option>
+                <option value="0">0 %</option>
+              </select>
+              {lineas.length > 1 && (
+                <button type="button" aria-label="Quitar línea" onClick={() => setLineas((prev) => prev.filter((_, j) => j !== i))} style={{ background: "transparent", border: 0, color: "var(--brand-muted)", fontSize: 18, cursor: "pointer" }}>
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={() => setLineas((prev) => [...prev, { descripcion: "", cantidad: "1", precio: "", iva: "21" }])} style={{ ...btnMini, marginTop: 10 }}>
+          + Añadir línea
+        </button>
+
+        <label style={{ ...lbl, marginTop: 14 }}>
+          Notas
+          <textarea value={cliente.notas} onChange={(e) => setCliente({ ...cliente, notas: e.target.value })} rows={2} style={inputStyle} />
+        </label>
+
+        <button type="submit" style={{ marginTop: 6, width: "100%", padding: "11px 16px", borderRadius: 8, border: 0, background: "var(--brand-accent)", color: "#fff", fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+          Crear borrador
+        </button>
+      </form>
+
+      {msg && (
+        <p style={{ color: /borrador|emitida|pagada|guardados/i.test(msg) ? "var(--brand-accent-2)" : "#e5484d", fontSize: 13, marginTop: 0 }}>{msg}</p>
+      )}
+
+      <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Tus facturas</h3>
+      {facturas.length === 0 ? (
+        <p style={{ color: "var(--brand-muted)", fontSize: 13 }}>Todavía no hay facturas. Crea la primera arriba o pídele al agente: «créame una factura para…».</p>
+      ) : (
+        facturas.map((f: any) => (
+          <div key={f.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: "1px solid var(--brand-line)", flexWrap: "wrap" }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 500 }}>
+                {f.numero ?? "Borrador"} · {f.cliente_nombre}
+              </div>
+              <div style={{ fontSize: 12, color: "var(--brand-muted)" }}>
+                {f.fecha} · {f.estado} · {fmt(f.total_euros)}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {f.estado === "borrador" && (
+                <button type="button" style={btnMini} onClick={() => accion(f.id, "/api/facturas/emitir", "Factura emitida.")}>
+                  Emitir
+                </button>
+              )}
+              {f.estado === "emitida" && (
+                <button type="button" style={btnMini} onClick={() => accion(f.id, "/api/facturas/pagada", "Marcada como pagada y registrada en contabilidad.")}>
+                  Marcar pagada
+                </button>
+              )}
+              <a href={`/api/facturas/${f.id}/pdf`} download style={btnMini}>
+                PDF
+              </a>
+              {f.estado === "borrador" && (
+                <button type="button" style={btnMini} onClick={() => borrar(f.id)}>
+                  Borrar
+                </button>
+              )}
+            </div>
+          </div>
+        ))
+      )}
+    </Overlay>
+  );
+}

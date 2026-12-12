@@ -42,11 +42,14 @@ export async function registrarMovimientoDb(env: any, tenantId: string, input: {
   notas?: string | null;
   origen?: string;
   externo_id?: string | null;
+  iva_cents_exacto?: number;
 }) {
   const fechaOk = /^\d{4}-\d{2}-\d{2}$/.test(input.fecha ?? "") ? (input.fecha as string) : fechaHoy();
   const pct = typeof input.iva_porcentaje === "number" ? input.iva_porcentaje : 21;
   const totalCents = Math.round(Number(input.total_euros) * 100);
-  const { baseCents, ivaCents } = desglosarIva(totalCents, pct);
+  const calculado = desglosarIva(totalCents, pct);
+  const ivaCents = typeof input.iva_cents_exacto === "number" ? input.iva_cents_exacto : calculado.ivaCents;
+  const baseCents = totalCents - ivaCents;
   const cat = String(input.categoria ?? "otros").trim().toLowerCase().slice(0, 60) || "otros";
 
   const res: any = await env.DB.prepare(
