@@ -1,0 +1,23 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+interface Props { post: CollectionEntry<"blog"> }
+const { post } = Astro.props;
+const { title, description, date, tag, readingTime } = post.data;
+
+const fecha = date.toLocaleDateString("es-ES", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+---
+
+<a class="post-card" href={`/blog/${post.id}`}>
+  <div class="post-meta">
+    <span class="tag">{tag}</span>
+    <span>{fecha}</span>
+    <span>· {readingTime} min</span>
+  </div>
+  <h3>{title}</h3>
+  <p>{description}</p>
+</a>

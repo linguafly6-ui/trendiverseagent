@@ -1,0 +1,25 @@
+---
+interface Props { size?: number }
+const { size = 22 } = Astro.props;
+---
+
+<span class="brand">
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="tv-mark" x1="0" y1="0" x2="24" y2="24">
+        <stop offset="0%" stop-color="#5b8cff" />
+        <stop offset="55%" stop-color="#22d3ee" />
+        <stop offset="100%" stop-color="#a855f7" />
+      </linearGradient>
+    </defs>
+    <path
+      d="M3 7l9 12 9-12"
+      stroke="url(#tv-mark)"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <circle cx="12" cy="4" r="2" fill="url(#tv-mark)" />
+  </svg>
+  <span>Trendiverse</span>
+</span>

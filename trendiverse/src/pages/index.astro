@@ -1,0 +1,109 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../layouts/Base.astro";
+import PostCard from "../components/PostCard.astro";
+
+const posts = (await getCollection("blog", ({ data }) => !data.draft))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+  .slice(0, 3);
+
+const features = [
+  {
+    icon: "⚡",
+    title: "Respuestas en segundos",
+    text: "Streaming real: ves el texto aparecer mientras se genera, sin esperas.",
+  },
+  {
+    icon: "🧠",
+    title: "Memoria entre sesiones",
+    text: "Recuerda tus preferencias y tu contexto. No empiezas de cero cada vez.",
+  },
+  {
+    icon: "🛠️",
+    title: "Herramientas reales",
+    text: "Consulta webs, hace cálculos exactos y guarda lo que le pides recordar.",
+  },
+  {
+    icon: "🔒",
+    title: "Tus datos, aislados",
+    text: "Cada cuenta vive en su propio espacio. Nadie ve tus conversaciones.",
+  },
+  {
+    icon: "📚",
+    title: "Historial navegable",
+    text: "Todas tus conversaciones, ordenadas y buscables. Nada se pierde.",
+  },
+  {
+    icon: "🇪🇸",
+    title: "En español, de verdad",
+    text: "No es una traducción. Está pensado y escrito para hispanohablantes.",
+  },
+];
+---
+
+<Base title="Trendiverse — Inteligencia artificial en español">
+  <section class="hero">
+    <div class="wrap">
+      <div class="pill">
+        <span class="dot"></span>
+        Nuevo · Asistente con memoria
+      </div>
+      <h1 class="hero-title">
+        La IA que <span class="grad">recuerda</span><br />y trabaja contigo
+      </h1>
+      <p class="hero-sub">
+        Trendiverse es un asistente de inteligencia artificial en español.
+        Conversaciones con memoria, herramientas reales y cero ruido.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/precios">Empezar gratis</a>
+        <a class="btn btn-ghost" href="/blog">Leer el blog</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Por qué Trendiverse</h2>
+        <p>Lo que diferencia a un asistente útil de un chat que olvida todo.</p>
+      </div>
+      <div class="grid grid-3">
+        {features.map((f) => (
+          <div class="card">
+            <div class="icon-box">{f.icon}</div>
+            <h3>{f.title}</h3>
+            <p>{f.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section-sm">
+    <div class="wrap">
+      <div class="cta-band">
+        <h2>Pruébalo antes de pagar</h2>
+        <p>Mensajes gratis cada día. Sin tarjeta, sin registro eterno.</p>
+        <a class="btn btn-primary" href="https://app.trendiverse.org">Abrir el asistente</a>
+      </div>
+    </div>
+  </section>
+
+  {posts.length > 0 && (
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Último del blog</h2>
+          <p>Guías y análisis de IA, sin humo.</p>
+        </div>
+        <div class="post-list">
+          {posts.map((post) => <PostCard post={post} />)}
+        </div>
+        <div style="margin-top:28px">
+          <a class="btn btn-ghost" href="/blog">Ver todos los artículos</a>
+        </div>
+      </div>
+    </section>
+  )}
+</Base>

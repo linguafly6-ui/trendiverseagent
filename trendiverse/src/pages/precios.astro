@@ -1,0 +1,94 @@
+---
+import Base from "../layouts/Base.astro";
+
+const planes = [
+  {
+    name: "Gratis",
+    price: "0",
+    period: "para siempre",
+    featured: false,
+    features: [
+      "20 mensajes al día",
+      "Memoria entre conversaciones",
+      "Historial completo",
+      "Herramientas básicas",
+    ],
+    cta: "Empezar gratis",
+    href: "https://app.trendiverse.org",
+  },
+  {
+    name: "Pro",
+    price: "19",
+    period: "al mes",
+    featured: true,
+    features: [
+      "Mensajes sin límite razonable",
+      "Modelos avanzados",
+      "Memoria ampliada",
+      "Soporte por email",
+      "Acceso anticipado a novedades",
+    ],
+    cta: "Suscribirme",
+    href: "https://app.trendiverse.org/precios",
+  },
+  {
+    name: "Equipos",
+    price: "49",
+    period: "al mes",
+    featured: false,
+    features: [
+      "Hasta 5 usuarios",
+      "Espacios separados",
+      "Panel de consumo",
+      "Facturación con IVA",
+    ],
+    cta: "Hablar con nosotros",
+    href: "mailto:hola@trendiverse.org",
+  },
+];
+---
+
+<Base
+  title="Precios — Trendiverse"
+  description="Planes de Trendiverse: empieza gratis y sube cuando lo necesites."
+>
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head" style="text-align:center">
+        <h2>Precios simples</h2>
+        <p>Sin permanencia. Cancela cuando quieras.</p>
+      </div>
+
+      <div class="price-grid">
+        {planes.map((p) => (
+          <div class={`price-card${p.featured ? " featured" : ""}`}>
+            <div>
+              <div style="font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600">
+                {p.name}
+              </div>
+              <div class="price-amount" style="margin-top:8px">
+                {p.price} € <span>/ {p.period}</span>
+              </div>
+            </div>
+
+            <ul class="price-features">
+              {p.features.map((f) => <li>{f}</li>)}
+            </ul>
+
+            <a
+              class={`btn ${p.featured ? "btn-primary" : "btn-ghost"}`}
+              href={p.href}
+              style="margin-top:auto"
+            >
+              {p.cta}
+            </a>
+          </div>
+        ))}
+      </div>
+
+      <p style="text-align:center;color:var(--muted);font-size:13px;margin-top:32px">
+        Precios sin IVA. Facturación mensual. Puedes cancelar en cualquier momento.
+      </p>
+    </div>
+  </section>
+</Base>

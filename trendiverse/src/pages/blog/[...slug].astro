@@ -1,0 +1,44 @@
+---
+import { getCollection, render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+
+export async function getStaticPaths() {
+  const posts = await getCollection("blog", ({ data }) => !data.draft);
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+
+const fecha = post.data.date.toLocaleDateString("es-ES", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+---
+
+<Base title={`${post.data.title} — Trendiverse`} description={post.data.description}>
+  <article class="article">
+    <div class="post-meta">
+      <span class="tag">{post.data.tag}</span>
+      <span>{fecha}</span>
+      <span>· {post.data.readingTime} min de lectura</span>
+    </div>
+
+    <h1>{post.data.title}</h1>
+    <p class="lede">{post.data.description}</p>
+
+    <Content />
+
+    <hr />
+
+    <div class="cta-band" style="padding:32px 24px">
+      <h2 style="font-size:22px">¿Te ha servido?</h2>
+      <p style="margin-bottom:20px">Prueba el asistente de Trendiverse gratis.</p>
+      <a class="btn btn-primary" href="https://app.trendiverse.org">Abrir el asistente</a>
+    </div>
+  </article>
+</Base>

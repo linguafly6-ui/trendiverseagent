@@ -1,0 +1,67 @@
+---
+import "../styles/global.css";
+import Logo from "../components/Logo.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = "Trendiverse: análisis, guías y herramientas de inteligencia artificial en español.",
+} = Astro.props;
+
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+
+    <link rel="sitemap" href="/sitemap-index.xml" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a href="/" aria-label="Trendiverse, inicio"><Logo /></a>
+        <nav class="nav">
+          <a href="/blog">Blog</a>
+          <a href="/precios">Precios</a>
+          <a href="https://app.trendiverse.org">Entrar</a>
+        </nav>
+        <a class="btn btn-primary" href="/precios">Probar gratis</a>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>© {new Date().getFullYear()} Trendiverse</span>
+        <span>
+          <a href="/blog">Blog</a> ·
+          <a href="/precios">Precios</a> ·
+          <a href="/legal/privacidad">Privacidad</a> ·
+          <a href="/legal/terminos">Términos</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
