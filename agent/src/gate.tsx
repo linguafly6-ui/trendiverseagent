@@ -18,8 +18,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
 
   async function comprobarAcceso() {
+    // Timeout: sin el, un fetch colgado deja la pantalla en "Cargando..." para siempre.
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
     try {
-      const me = await fetch("/api/me");
+      const me = await fetch("/api/me", { signal: ctrl.signal, cache: "no-store" });
       if (!me.ok) {
         setState("anon");
         return;
@@ -27,11 +30,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
       const meData = await me.json().catch(() => null);
       if (meData?.tenant?.id) localStorage.setItem("tenantId", meData.tenant.id);
 
-      const access = await fetch("/api/access");
+      const access = await fetch("/api/access", { signal: ctrl.signal, cache: "no-store" });
       const data = await access.json().catch(() => ({ allowed: false }));
       setState(data.allowed ? "authed" : "paywall");
     } catch {
       setState("anon");
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -180,7 +185,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   if (state === "loading") {
-    return <div className="brand-gate">Cargando...</div>;
+    return (
+      <div className="brand-gate">
+        Cargando… Si tarda más de unos segundos, recarga la página (Ctrl+Shift+R).
+      </div>
+    );
   }
 
   if (state === "pendiente") {
