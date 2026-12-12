@@ -1,0 +1,257 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../layouts/Base.astro";
+import PostCard from "../components/PostCard.astro";
+
+const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+
+const comparison = [
+  {
+    name: "Chatbot",
+    featured: false,
+    text: "Recibe texto y devuelve texto. No sabe qué hora es, no puede consultar tus datos y no recuerda lo que hablaste ayer.",
+  },
+  {
+    name: "Asistente de IA",
+    featured: false,
+    text: "Añade contexto, memoria de la conversación e instrucciones. Es más útil, pero sigue sin poder hacer nada fuera de la conversación.",
+  },
+  {
+    name: "Agente de IA",
+    featured: true,
+    text: "Puede ejecutar acciones: consulta una web, busca en tu base de datos, hace cálculos exactos o guarda lo que le pides recordar. Y decide por sí mismo cuándo hacerlo.",
+  },
+];
+
+const capabilities = [
+  {
+    icon: "🧠",
+    title: "Memoria entre sesiones",
+    text: "Recuerda tus preferencias y tu contexto. No empiezas de cero cada vez que abres una conversación.",
+  },
+  {
+    icon: "🛠️",
+    title: "Herramientas reales",
+    text: "Consulta webs, hace cálculos exactos y guarda la información que le pides recordar.",
+  },
+  {
+    icon: "🔁",
+    title: "Bucle de agente",
+    text: "Recibe un objetivo, decide qué herramienta necesita, la ejecuta, lee el resultado y repite hasta poder responder.",
+  },
+  {
+    icon: "💶",
+    title: "Coste bajo control",
+    text: "Elegir el modelo adecuado para cada tarea es lo que decide tu margen cuando la IA pasa a producción.",
+  },
+  {
+    icon: "🔒",
+    title: "Tus datos, aislados",
+    text: "Cada cuenta vive en su propio espacio. Tus conversaciones e historial no se mezclan con los de nadie más.",
+  },
+  {
+    icon: "🇪🇸",
+    title: "En español, de verdad",
+    text: "Inteligencia artificial pensada y escrita para hispanohablantes, no una traducción automática.",
+  },
+];
+
+const steps = [
+  { title: "1. Recibe el objetivo", text: "Le encargas una tarea, no una pregunta." },
+  { title: "2. Decide la herramienta", text: "Valora si necesita consultar, calcular o recordar algo." },
+  { title: "3. Ejecuta y lee el resultado", text: "Usa la herramienta y observa lo que devuelve." },
+  { title: "4. Verifica si ha terminado", text: "Si falta información, repite el ciclo. Si no, responde." },
+  { title: "5. Responde con el trabajo hecho", text: "No un borrador: el resultado de haber ejecutado la tarea." },
+];
+
+const faqs = [
+  {
+    q: "¿Qué es un agente de IA?",
+    a: "Un agente de IA es un sistema de inteligencia artificial que puede ejecutar acciones con herramientas (consultar webs, buscar en una base de datos, hacer cálculos) y decidir por sí mismo cuándo hacerlo, en lugar de limitarse a responder texto.",
+  },
+  {
+    q: "¿En qué se diferencia un agente de IA de un chatbot?",
+    a: "Un chatbot responde; un agente actúa. El chatbot no puede salir de la conversación, mientras que el agente de IA combina un modelo de IA con herramientas y un bucle de decisión para completar tareas de varios pasos.",
+  },
+  {
+    q: "¿Cuánto cuesta usar inteligencia artificial en producción?",
+    a: "Depende de cuántas llamadas hace el agente por turno y de qué modelo usas para cada tarea. El precio por token engaña: un turno con herramientas puede ser de tres o cuatro llamadas, no de una.",
+  },
+  {
+    q: "¿Puedo probar gratis el agente de IA de Trendiverse?",
+    a: "Sí. El plan Gratis incluye 20 mensajes al día, memoria entre conversaciones, historial completo y herramientas básicas, sin tarjeta. Puedes subir de plan cuando lo necesites.",
+  },
+];
+
+const schemaJson = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://trendiverse.org/agente-de-ia/",
+      name: "Agente de IA — Trendiverse",
+      url: "https://trendiverse.org/agente-de-ia/",
+      description:
+        "El agente de IA de Trendiverse: inteligencia artificial con memoria y herramientas reales que ejecuta tareas por ti, en español.",
+      inLanguage: "es",
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Trendiverse — Agente de IA",
+      url: "https://trendiverse.org/agente-de-ia/",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      description:
+        "Agente de IA en español: inteligencia artificial con memoria entre sesiones, herramientas reales e historial completo.",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+      inLanguage: "es",
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: faqs.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    },
+  ],
+});
+---
+
+<Base
+  title="Agente de IA — Inteligencia artificial que actúa | Trendiverse"
+  description="El agente de IA de Trendiverse: inteligencia artificial con memoria y herramientas reales que ejecuta tareas por ti, no solo responde. IA en español, gratis para empezar."
+>
+  <script type="application/ld+json" set:html={schemaJson} />
+
+  <section class="hero">
+    <div class="wrap">
+      <div class="pill">
+        <span class="dot"></span>
+        Agente de IA · Inteligencia artificial en español
+      </div>
+      <h1 class="hero-title">
+        Agente de IA que no solo responde: <span class="grad">actúa</span>
+      </h1>
+      <p class="hero-sub">
+        Trendiverse te ofrece un agente de IA con memoria y herramientas reales.
+        Su inteligencia artificial recibe un objetivo, ejecuta los pasos y
+        responde con el trabajo hecho. Empieza gratis, sin tarjeta.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://app.trendiverse.org">Probar el agente de IA gratis</a>
+        <a class="btn btn-ghost" href="/precios">Ver precios</a>
+      </div>
+      <p style="margin-top:18px;color:var(--muted);font-size:14px">
+        ¿Primera vez con estos términos?
+        <a href="/blog/que-es-un-agente-de-ia" style="color:var(--accent-2);text-decoration:underline;text-underline-offset:3px">Qué es un agente de IA y en qué se diferencia de un chatbot</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Qué es un agente de IA</h2>
+        <p>
+          La diferencia entre un juguete y una herramienta está en si la IA
+          puede hacer algo más que conversar.
+        </p>
+      </div>
+      <div class="grid grid-3">
+        {comparison.map((c) => (
+          <div
+            class="card"
+            style={c.featured ? "border-color:color-mix(in srgb, var(--accent) 55%, transparent)" : undefined}
+          >
+            <h3>{c.name}</h3>
+            <p>{c.text}</p>
+          </div>
+        ))}
+      </div>
+      <p style="margin-top:28px;color:var(--muted);font-size:15px">
+        La diferencia práctica: a un chatbot le preguntas. A un agente de IA le encargas.
+      </p>
+    </div>
+  </section>
+
+  <section class="section-sm">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Así trabaja el agente de Trendiverse</h2>
+        <p>Inteligencia artificial con bucle de acción: decide, ejecuta y verifica.</p>
+      </div>
+      <div class="grid grid-3">
+        {steps.map((s) => (
+          <div class="card">
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Inteligencia artificial que ejecuta, no solo conversa</h2>
+        <p>Lo que el agente de IA de Trendiverse pone a trabajar por ti.</p>
+      </div>
+      <div class="grid grid-3">
+        {capabilities.map((c) => (
+          <div class="card">
+            <div class="icon-box">{c.icon}</div>
+            <h3>{c.title}</h3>
+            <p>{c.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {posts.length > 0 && (
+    <section class="section-sm">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Artículos sobre agentes de IA e inteligencia artificial</h2>
+          <p>Guías del blog de Trendiverse para entender la IA que actúa.</p>
+        </div>
+        <div class="post-list">
+          {posts.map((post) => <PostCard post={post} />)}
+        </div>
+        <div style="margin-top:28px">
+          <a class="btn btn-ghost" href="/blog">Ver el blog completo</a>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="section-sm">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Preguntas frecuentes sobre IA y agentes de IA</h2>
+      </div>
+      <div class="grid grid-3">
+        {faqs.map((f) => (
+          <div class="card">
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section-sm">
+    <div class="wrap">
+      <div class="cta-band">
+        <h2>Encarga tu primera tarea a un agente de IA</h2>
+        <p>Plan Gratis con 20 mensajes al día, memoria e historial. Sin tarjeta.</p>
+        <a class="btn btn-primary" href="https://app.trendiverse.org">Abrir el agente de Trendiverse</a>
+      </div>
+    </div>
+  </section>
+</Base>
