@@ -214,10 +214,6 @@ export function ConversationSidebar({
         <Wordmark />
       </div>
 
-      <button className="brand-new" onClick={startNew}>
-        + Nueva conversación
-      </button>
-
       <nav className="brand-nav">
         <button className="brand-nav-item" onClick={() => onNavigate?.("usage")}>
           Uso

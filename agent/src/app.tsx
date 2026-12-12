@@ -654,7 +654,7 @@ function ChatBody({
             >
               <ListIcon size={18} />
             </button>
-            <h1 className="text-lg font-semibold text-kumo-default truncate">Trendiverse</h1>
+            <h1 className="hidden sm:block text-lg font-semibold text-kumo-default truncate">Trendiverse</h1>
             <span className="hidden sm:inline-flex">
               <Badge variant="secondary">
                 <ChatCircleDotsIcon size={12} weight="bold" className="mr-1" />
