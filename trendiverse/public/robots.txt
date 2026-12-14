@@ -1,5 +1,10 @@
 User-agent: *
 Allow: /
+Disallow: /articles/
+Disallow: /astrologia/
+Disallow: /segunda-mano/
+Disallow: /conciertos/
+Disallow: /tools/
 
 Sitemap: https://trendiverse.org/sitemap.xml
 Sitemap: https://trendiverse.org/sitemap-index.xml
